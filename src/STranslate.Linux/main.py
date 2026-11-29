@@ -71,6 +71,84 @@ def append_text_column(tree_view, title, index):
     tree_view.append_column(column)
 
 
+class HotkeyButton(Gtk.Button):
+    MODIFIER_KEYS = {
+        "Control_L",
+        "Control_R",
+        "Alt_L",
+        "Alt_R",
+        "Shift_L",
+        "Shift_R",
+        "Super_L",
+        "Super_R",
+    }
+
+    def __init__(self, value=""):
+        Gtk.Button.__init__(self, label=self.display(value))
+        self.value = value or ""
+        self.capturing = False
+        self.set_can_focus(True)
+        self.add_events(Gdk.EventMask.KEY_PRESS_MASK)
+        self.connect("clicked", self.begin_capture)
+        self.connect("key-press-event", self.on_key_press)
+        self.connect("focus-out-event", self.on_focus_out)
+
+    def display(self, value):
+        return value or "未设置（点击录制）"
+
+    def begin_capture(self, button):
+        self.capturing = True
+        self.set_label("请按下快捷键...")
+        self.grab_focus()
+
+    def cancel_capture(self):
+        self.capturing = False
+        self.set_label(self.display(self.value))
+
+    def clear(self):
+        self.capturing = False
+        self.value = ""
+        self.set_label(self.display(""))
+
+    def on_focus_out(self, widget, event):
+        if self.capturing:
+            self.cancel_capture()
+        return False
+
+    def on_key_press(self, widget, event):
+        if not self.capturing:
+            return False
+        name = Gdk.keyval_name(event.keyval) or ""
+        if event.keyval == Gdk.KEY_Escape:
+            self.cancel_capture()
+            return True
+        if event.keyval == Gdk.KEY_BackSpace:
+            self.clear()
+            return True
+        if (
+            name in self.MODIFIER_KEYS
+            or name.startswith("ISO_")
+            or "Lock" in name
+        ):
+            return True
+
+        modifiers = []
+        state = event.state
+        if state & Gdk.ModifierType.CONTROL_MASK:
+            modifiers.append("Ctrl")
+        if state & Gdk.ModifierType.MOD1_MASK:
+            modifiers.append("Alt")
+        if state & Gdk.ModifierType.SHIFT_MASK:
+            modifiers.append("Shift")
+        if state & Gdk.ModifierType.SUPER_MASK:
+            modifiers.append("Super")
+        key = name.upper() if len(name) == 1 else name
+        self.value = "+".join(modifiers + [key])
+        self.capturing = False
+        self.set_label(self.display(self.value))
+        return True
+
+
 class SettingsDialog(Gtk.Dialog):
     HOTKEY_ROWS = [
         ("translate", "翻译热键"),
@@ -102,12 +180,19 @@ class SettingsDialog(Gtk.Dialog):
         self.timeout_spin = Gtk.SpinButton.new_with_range(3, 60, 1)
         self.timeout_spin.set_value(int(app.config.get("timeout", 12)))
 
-        self.hotkey_entries = {}
+        self.hotkey_buttons = {}
         for row, (name, label) in enumerate(self.HOTKEY_ROWS):
-            entry = Gtk.Entry()
-            entry.set_text(app.config.get("hotkeys", {}).get(name, ""))
-            self.hotkey_entries[name] = entry
-            self.attach_row(grid, row, label, entry)
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            hotkey_button = HotkeyButton(app.config.get("hotkeys", {}).get(name, ""))
+            clear_button = Gtk.Button(label="清除")
+            clear_button.set_tooltip_text("禁用该热键")
+            clear_button.connect(
+                "clicked", lambda button, target=hotkey_button: target.clear()
+            )
+            box.pack_start(hotkey_button, True, True, 0)
+            box.pack_start(clear_button, False, False, 0)
+            self.hotkey_buttons[name] = hotkey_button
+            self.attach_row(grid, row, label, box)
 
         self.attach_row(grid, 3, "翻译后端", self.backend_combo)
         self.attach_row(grid, 4, "OCR 语言", self.ocr_entry)
@@ -115,7 +200,7 @@ class SettingsDialog(Gtk.Dialog):
 
         note = Gtk.Label()
         note.set_markup(
-            "<small>热键格式示例：Ctrl+Alt+T。Wayland 会话下全局热键不可用。</small>"
+            "<small>点击热键按钮后直接按下组合键；Esc 取消，Backspace 或“清除”按钮可禁用。Wayland 会话下全局热键不可用。</small>"
         )
         note.set_xalign(0)
         grid.attach(note, 0, 6, 2, 1)
@@ -133,8 +218,8 @@ class SettingsDialog(Gtk.Dialog):
             "ocr_lang": self.ocr_entry.get_text().strip() or "chi_sim+eng",
             "timeout": int(self.timeout_spin.get_value()),
             "hotkeys": {
-                name: entry.get_text().strip()
-                for name, entry in self.hotkey_entries.items()
+                name: button.value.strip()
+                for name, button in self.hotkey_buttons.items()
             },
         }
 

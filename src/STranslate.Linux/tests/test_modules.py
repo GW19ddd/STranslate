@@ -98,6 +98,9 @@ class HotkeyTest(unittest.TestCase):
         self.assertEqual(modifiers, ["Control", "Alt"])
         self.assertEqual(key, "T")
 
+    def test_empty_hotkey_is_allowed(self):
+        self.assertEqual(hotkeys.parse_hotkey_spec(""), ([], ""))
+
     def test_reject_unknown_modifier(self):
         with self.assertRaises(ValueError):
             hotkeys.parse_hotkey_spec("Foo+Bar")

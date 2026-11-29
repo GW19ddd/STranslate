@@ -1,93 +1,77 @@
-<div align="center">
+# STranslate Linux
 
-<p>
-<a href="https://github.com/STranslate/STranslate" target="_blank">
-<img align="center" alt="STranslate" width="200" src="./images/favicon.svg" />
-</a>
-</p>
-<p>
-<a href="https://github.com/STranslate/STranslate/blob/main/LICENSE" target="_self">
- <img alt="Latest GitHub release" src="https://img.shields.io/github/license/ZGGSONG/STranslate" />
-</a>
-<a href="https://github.com/STranslate/STranslate/releases/latest" target="_blank">
- <img alt="Latest GitHub release" src="https://img.shields.io/github/release/ZGGSONG/STranslate.svg" />
-</a>
-<a href="https://github.com/STranslate/STranslate/releases" target="_self">
- <img alt="Downloads" src="https://img.shields.io/github/downloads/ZGGSONG/STranslate/total" />
-</a>
-<a href="https://github.com/STranslate/STranslate/discussions" target="_self">
- <img alt="Discussions" src="https://img.shields.io/github/discussions/ZGGSONG/STranslate" />
-</a>
-</p>
+![STranslate Linux 界面](images/stranslate-linux.png)
 
-<h1 align="center">STranslate 2.0</h1>
+Ubuntu 20.04 可用的原生翻译与 OCR 客户端，基于 GTK3 构建，独立于 Windows 版工程。
 
-**English** | [**简体中文**](./README_ZH.md)
+## 功能
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/15843" target="_blank">
-    <img src="https://trendshift.io/api/badge/repositories/15843" alt="STranslate%2FSTranslate | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/>
-  </a>
+- 接近 Windows 版的界面：顶部图标栏、上下卡片布局、语言切换行、结果卡片显示后端与耗时。
+- 文本翻译：Google、Microsoft Edge、MyMemory 自动回退。
+- 剪贴板翻译、区域截图 OCR、朗读、复制和历史记录。
+- 系统托盘与全局热键；热键可以在设置中按键录制，也可以清空禁用。
+- 配置保存在 `~/.config/stranslate-linux/`，历史记录保存在 `~/.local/share/stranslate-linux/history.db`。
 
-  <a href="https://hellogithub.com/repository/STranslate/STranslate" target="_blank">
-    <img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=2af2034bb1e84122aac1d39046be20ec&claim_uid=WnBC6wua27iPR9t&theme=neutral" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" />
-  </a>
-</p>
+## 安装
 
-<p align="center">A <strong>ready-to-go</strong> translation and OCR tool developed with WPF.</p>
+下载最新 Release 中的 `.deb` 包后安装：
 
-</div>
+```bash
+sudo apt install ./stranslate-linux_0.3.0_all.deb
+```
 
-## Access
+也可以从源码目录执行：
 
-| Overseas | Domestic |
-| :--: | :--: |
-| **[Github](https://github.com/STranslate/STranslate)** | **[Gitee](https://gitee.com/zggsong/STranslate)** |
+```bash
+cd src/STranslate.Linux
+chmod +x install.sh
+./install.sh
+```
 
-## Installation
+安装后从应用菜单启动 `STranslate Linux`，或运行：
 
-Download the latest [Release](https://github.com/STranslate/STranslate/releases) version and extract it to use.
+```bash
+stranslate-linux
+```
 
-## Usage
+## 使用
 
-[Document](https://stranslate.zggsong.com)
+- 输入文本后按 `Ctrl+Enter` 翻译。
+- 点击顶部相机图标或按 `Ctrl+O` 选择屏幕区域进行 OCR。
+- 结果卡片底部可朗读、复制或清空译文。
+- 托盘菜单支持显示/隐藏窗口、翻译剪贴板、截图 OCR、历史、设置和退出。
 
-## Discussion
+## 热键设置
 
-If you have questions, please go to [Discussions](https://github.com/STranslate/STranslate/discussions) for discussion.
+打开“设置”，点击对应热键按钮后直接按下想要的组合键即可录热键：
 
-> If you want to join the user exchange group, you can scan the QR code below
+- `Esc`：取消本次录制。
+- `Backspace` 或“清除”按钮：禁用该热键。
+- 保存后热键立即生效；空值表示不绑定全局热键。
 
-<img src="./images/telegram_group.jpg" Width="160" />
+默认热键：
 
-## Support the project
+| 热键 | 功能 |
+| --- | --- |
+| `Ctrl+Alt+T` | 翻译剪贴板 |
+| `Ctrl+Alt+O` | 截图 OCR |
+| `Ctrl+Alt+S` | 显示窗口 |
 
-<a href="https://jb.gg/OpenSourceSupport"><img src="./images/jb_beam.svg" /></a>
+## 打包
 
-## Donations
+```bash
+cd src/STranslate.Linux
+./build_deb.sh 0.3.0
+```
 
-If you like it, you can buy the author a cup of coffee.
+生成的 `.deb` 文件位于当前目录。
 
-> Thank you to those who rewarded me [Sponsor List](Sponsor.md)
+## 已知限制
 
-| WeChat | Alipay |
-| :--: | :--: |
-|![wehcatpay](./images/wechatpay.jpg) | ![alipay](./images/alipay.jpg) |
+- 全局热键和截图 OCR 需要 X11 会话；Wayland 下请在登录界面选择“Ubuntu on Xorg”。
+- 不包含插件市场、划词翻译、图片覆盖翻译、自动更新和 Windows 提权逻辑。
+- 在线翻译需要联网；网络不可用时会显示最后一个后端的错误信息。
 
-## Author & Maintainer
+## 许可证
 
-**STranslate**
-
-Copyright © [zggsong](https://github.com/zggsong)
-
-- Original author: [zggsong](https://github.com/zggsong)
-- Organization: [STranslate](https://github.com/STranslate)
-- License: [MIT](./LICENSE)
-
-> [Website](https://stranslate.zggsong.com) [Blog](https://www.zggsong.com)
-
-
-## Star History
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=STranslate/STranslate&type=Date)](https://star-history.dera.page/#STranslate/STranslate&Date)
-
+MIT

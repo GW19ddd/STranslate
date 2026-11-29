@@ -21,9 +21,12 @@ WAYLAND_MESSAGE = "Wayland 会话不支持全局热键，窗体内部快捷键�
 
 
 def parse_hotkey_spec(spec):
-    parts = [part.strip() for part in str(spec).replace("-", "+").split("+") if part.strip()]
+    spec = str(spec or "").strip()
+    if not spec:
+        return [], ""
+    parts = [part.strip() for part in spec.replace("-", "+").split("+") if part.strip()]
     if not parts:
-        raise ValueError("热键不能为空")
+        return [], ""
     key = parts[-1]
     modifiers = []
     for part in parts[:-1]:
@@ -61,7 +64,7 @@ class HotkeyManager:
             self.mapping = {}
             for name, spec in self.hotkeys.items():
                 callback = self.callbacks.get(name)
-                if callback is None:
+                if callback is None or not str(spec or "").strip():
                     continue
                 modifiers, key = parse_hotkey_spec(spec)
                 mask = self.modifier_mask(modifiers, X)
