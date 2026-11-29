@@ -302,6 +302,7 @@ class MainWindow(Gtk.Window):
             ("view-refresh-symbolic", "翻译", self.on_translate_clicked),
             ("accessories-dictionary-symbolic", "翻译历史", self.on_history_clicked),
             ("preferences-system-symbolic", "设置", self.on_settings_clicked),
+            ("window-minimize-symbolic", "最小化", self.on_minimize_clicked),
             ("window-close-symbolic", "隐藏到后台", lambda *args: self.app.hide_to_tray()),
         ]
         for icon_name, tooltip, handler in top_actions:
@@ -511,6 +512,9 @@ class MainWindow(Gtk.Window):
         self.pinned = not self.pinned
         self.set_keep_above(self.pinned)
         self.set_status("已置顶" if self.pinned else "已取消置顶")
+
+    def on_minimize_clicked(self, button):
+        self.iconify()
 
     def on_top_bar_pressed(self, widget, event):
         if event.button == 1:

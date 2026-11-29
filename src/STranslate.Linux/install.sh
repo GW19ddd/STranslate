@@ -14,6 +14,7 @@ PACKAGES=(
   python3-gi
   gir1.2-gtk-3.0
   gir1.2-appindicator3-0.1
+  gir1.2-keybinder-3.0
   python3-requests
   python3-xlib
   tesseract-ocr

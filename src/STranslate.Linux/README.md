@@ -9,7 +9,8 @@ Ubuntu 20.04 可用的原生翻译与 OCR 客户端。该版本独立于原有 W
 - 剪贴板翻译：托盘菜单或全局热键触发。
 - 截图 OCR：X11 区域截图 + 本地 Tesseract 识别。
 - 系统托盘：显示/隐藏窗口、翻译剪贴板、截图 OCR、历史、设置、退出。
-- 顶部栏空白处可按住拖动窗口。
+- 顶部栏空白处可按住拖动窗口；顶部栏提供最小化按钮。
+- 截图 OCR 会检查中文语言包并尝试多种识别模式，减少乱码或识别失败。
 - 右上角 `X` 隐藏到托盘并保持后台运行；真正退出请使用托盘“退出”或 `Ctrl+Q`。
 - 全局热键：默认 `Alt+D` 翻译剪贴板、`Ctrl+Alt+O` 截图 OCR、`Ctrl+Alt+S` 显示窗口；可在设置中按键录制或清空禁用。
 - 配置与历史：JSON 配置保存在 `~/.config/stranslate-linux/`，历史记录保存在 `~/.local/share/stranslate-linux/history.db`。
@@ -33,8 +34,8 @@ stranslate-linux
 也可以生成并安装 `.deb` 包：
 
 ```bash
-./build_deb.sh 0.3.3
-sudo apt install ./stranslate-linux_0.3.3_all.deb
+./build_deb.sh 0.3.4
+sudo apt install ./stranslate-linux_0.3.4_all.deb
 ```
 
 卸载：
@@ -47,7 +48,7 @@ sudo apt remove stranslate-linux
 
 安装脚本会自动安装：
 
-- `python3-gi`、`gir1.2-gtk-3.0`、`gir1.2-appindicator3-0.1`
+- `python3-gi`、`gir1.2-gtk-3.0`、`gir1.2-appindicator3-0.1`、`gir1.2-keybinder-3.0`
 - `python3-requests`、`python3-xlib`
 - `tesseract-ocr`、`tesseract-ocr-chi-sim`
 

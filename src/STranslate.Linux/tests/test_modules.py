@@ -113,6 +113,9 @@ class HotkeyTest(unittest.TestCase):
     def test_empty_hotkey_is_allowed(self):
         self.assertEqual(hotkeys.parse_hotkey_spec(""), ([], ""))
 
+    def test_keybinder_accelerator(self):
+        self.assertEqual(hotkeys.to_keybinder_accel("Alt+D"), "<Alt>d")
+
     def test_reject_unknown_modifier(self):
         with self.assertRaises(ValueError):
             hotkeys.parse_hotkey_spec("Foo+Bar")
@@ -121,14 +124,17 @@ class HotkeyTest(unittest.TestCase):
 class OcrTest(unittest.TestCase):
     def setUp(self):
         self.old_available = ocr.is_available
+        self.old_languages = ocr.available_languages
         self.old_run = ocr.subprocess.run
 
     def tearDown(self):
         ocr.is_available = self.old_available
+        ocr.available_languages = self.old_languages
         ocr.subprocess.run = self.old_run
 
     def test_recognize(self):
         ocr.is_available = lambda: True
+        ocr.available_languages = lambda: {"chi_sim", "eng"}
         finished = subprocess.CompletedProcess([], 0, "识别文本\n".encode("utf-8"), b"")
         ocr.subprocess.run = lambda *args, **kwargs: finished
         self.assertEqual(ocr.recognize("/tmp/fake.png"), "识别文本")

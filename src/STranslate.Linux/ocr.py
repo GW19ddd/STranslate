@@ -1,32 +1,126 @@
+import os
+import re
 import shutil
 import subprocess
 
 TESSERACT_MISSING = "未安装 tesseract，请执行：sudo apt install tesseract-ocr tesseract-ocr-chi-sim"
+LANGUAGE_MISSING = "缺少 OCR 语言包，请执行：sudo apt install tesseract-ocr-chi-sim"
+PSM_MODES = [3, 6, 11]
 
 
 def is_available():
     return shutil.which("tesseract") is not None
 
 
-def recognize(image_path, language="chi_sim+eng", timeout=60):
+def available_languages():
     if not is_available():
-        raise RuntimeError(TESSERACT_MISSING)
-    command = ["tesseract", str(image_path), "stdout", "-l", language, "--psm", "6"]
+        return set()
+    try:
+        process = subprocess.run(
+            ["tesseract", "--list-langs"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=10,
+        )
+    except Exception:
+        return set()
+    output = process.stdout.decode("utf-8", "replace")
+    languages = set()
+    for line in output.splitlines()[1:]:
+        name = line.strip()
+        if name and not name.startswith("List of"):
+            languages.add(name)
+    return languages
+
+
+def clean_text(text):
+    text = (text or "").replace("\ufeff", "").replace("\u200b", "")
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r"[ \t]+", " ", line).strip()
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def quality(text):
+    if not text:
+        return -1.0
+    good = 0
+    for char in text:
+        if (
+            "\u4e00" <= char <= "\u9fff"
+            or char.isalnum()
+            or char.isspace()
+            or char in "，。！？,.!?;:：（）()[]{}“”\"'/\\-+=—"
+        ):
+            good += 1
+    return good / max(len(text), 1)
+
+
+def run_tesseract(image_path, language, psm, timeout):
+    environment = os.environ.copy()
+    environment["LC_ALL"] = "C.UTF-8"
+    command = [
+        "tesseract",
+        str(image_path),
+        "stdout",
+        "-l",
+        language,
+        "--oem",
+        "3",
+        "--psm",
+        str(psm),
+    ]
     try:
         process = subprocess.run(
             command,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             timeout=timeout,
+            env=environment,
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError("OCR 超时，请重试或缩小截图区域")
     if process.returncode != 0:
         detail = process.stderr.decode("utf-8", "replace").strip()
         if "Failed loading language" in detail:
-            raise RuntimeError("缺少 OCR 语言包，请执行：sudo apt install tesseract-ocr-chi-sim")
+            raise RuntimeError(LANGUAGE_MISSING)
         raise RuntimeError(detail or "tesseract 识别失败")
-    text = process.stdout.decode("utf-8", "replace").strip()
-    if not text:
+    return clean_text(process.stdout.decode("utf-8", "replace"))
+
+
+def recognize(image_path, language="chi_sim+eng", timeout=60):
+    if not is_available():
+        raise RuntimeError(TESSERACT_MISSING)
+    languages = available_languages()
+    requested = [item for item in str(language or "").split("+") if item]
+    missing = [item for item in requested if item not in languages]
+    if missing:
+        raise RuntimeError(LANGUAGE_MISSING)
+
+    combinations = []
+    for candidate in (language, "chi_sim+eng", "eng"):
+        if not candidate:
+            continue
+        parts = [item for item in str(candidate).split("+") if item]
+        if all(item in languages for item in parts) and candidate not in combinations:
+            combinations.append(candidate)
+    if not combinations:
+        raise RuntimeError(LANGUAGE_MISSING)
+
+    candidates = []
+    for combo in combinations:
+        for psm in PSM_MODES:
+            try:
+                text = run_tesseract(image_path, combo, psm, timeout)
+            except RuntimeError:
+                continue
+            if text:
+                candidates.append((quality(text), len(text), text))
+
+    if not candidates:
         raise RuntimeError("未识别到文字，请确认截图区域包含清晰文字")
-    return text
+    candidates.sort(key=lambda item: (item[0], -item[1]), reverse=True)
+    return candidates[0][2]

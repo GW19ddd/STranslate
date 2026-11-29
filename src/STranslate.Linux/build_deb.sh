@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="stranslate-linux"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${1:-0.3.3}"
+VERSION="${1:-0.3.4}"
 OUTPUT="${2:-${SCRIPT_DIR}/${APP_NAME}_${VERSION}_all.deb}"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -21,7 +21,7 @@ Version: ${VERSION}
 Section: utils
 Priority: optional
 Architecture: all
-Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-appindicator3-0.1, python3-requests, python3-xlib, tesseract-ocr, tesseract-ocr-chi-sim
+Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-appindicator3-0.1, gir1.2-keybinder-3.0, python3-requests, python3-xlib, tesseract-ocr, tesseract-ocr-chi-sim
 Maintainer: STranslate Linux <stranslate@example.com>
 Description: GTK translation and OCR tool for Ubuntu 20.04
  Text translation, clipboard translation, screenshot OCR, tray icon and
