@@ -1,0 +1,67 @@
+# STranslate Linux
+
+Ubuntu 20.04 可用的原生翻译与 OCR 客户端。该版本独立于原有 WPF 工程，不修改 Windows 版代码。
+
+## 功能
+
+- 文本翻译：Google、Microsoft Edge、MyMemory 自动回退。
+- 剪贴板翻译：托盘菜单或全局热键触发。
+- 截图 OCR：X11 区域截图 + 本地 Tesseract 识别。
+- 系统托盘：显示/隐藏窗口、翻译剪贴板、截图 OCR、历史、设置、退出。
+- 全局热键：默认 `Ctrl+Alt+T` 翻译剪贴板、`Ctrl+Alt+O` 截图 OCR、`Ctrl+Alt+S` 显示窗口。
+- 配置与历史：JSON 配置保存在 `~/.config/stranslate-linux/`，历史记录保存在 `~/.local/share/stranslate-linux/history.db`。
+
+## 安装
+
+在 Ubuntu 20.04 上执行：
+
+```bash
+cd src/STranslate.Linux
+chmod +x install.sh
+./install.sh
+```
+
+安装后可从应用菜单启动 `STranslate Linux`，或直接运行：
+
+```bash
+stranslate-linux
+```
+
+也可以生成并安装 `.deb` 包：
+
+```bash
+./build_deb.sh 0.1.0
+sudo apt install ./stranslate-linux_0.1.0_all.deb
+```
+
+卸载：
+
+```bash
+sudo apt remove stranslate-linux
+```
+
+## 系统依赖
+
+安装脚本会自动安装：
+
+- `python3-gi`、`gir1.2-gtk-3.0`、`gir1.2-appindicator3-0.1`
+- `python3-requests`、`python3-xlib`
+- `tesseract-ocr`、`tesseract-ocr-chi-sim`
+
+## 快捷键
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `Ctrl+Enter` | 翻译当前输入 |
+| `Ctrl+O` | 截图 OCR |
+| `Ctrl+Shift+C` | 复制译文 |
+| `Ctrl+Q` | 退出 |
+| `Ctrl+Alt+T` | 翻译剪贴板（全局，X11） |
+| `Ctrl+Alt+O` | 截图 OCR（全局，X11） |
+| `Ctrl+Alt+S` | 显示窗口（全局，X11） |
+
+## 已知限制
+
+- 全局热键和截图 OCR 需要 X11 会话；如果使用 Wayland，请在登录界面选择“Ubuntu on Xorg”。
+- 不包含 Windows 版插件市场、图片覆盖翻译、划词翻译、自动更新和 Windows 提权逻辑。
+- 在线翻译需要联网；网络不可用时会显示最后一个后端的错误信息。

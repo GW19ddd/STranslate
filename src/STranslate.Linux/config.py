@@ -1,0 +1,56 @@
+import copy
+import json
+import os
+import tempfile
+from pathlib import Path
+
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "stranslate-linux"
+CONFIG_FILE = CONFIG_DIR / "config.json"
+
+DEFAULT_CONFIG = {
+    "source_lang": "auto",
+    "target_lang": "zh-CN",
+    "backend": "auto",
+    "ocr_lang": "chi_sim+eng",
+    "timeout": 12,
+    "hotkeys": {
+        "translate": "Ctrl+Alt+T",
+        "ocr": "Ctrl+Alt+O",
+        "show": "Ctrl+Alt+S",
+    },
+}
+
+
+def load_config():
+    data = {}
+    if CONFIG_FILE.exists():
+        try:
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    config = copy.deepcopy(DEFAULT_CONFIG)
+    for key, value in data.items():
+        if key == "hotkeys" and isinstance(value, dict):
+            config["hotkeys"].update(value)
+        elif key in config:
+            config[key] = value
+    return config
+
+
+def save_config(config):
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix="config-", suffix=".json", dir=str(CONFIG_DIR))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(config, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        os.replace(tmp_name, str(CONFIG_FILE))
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise

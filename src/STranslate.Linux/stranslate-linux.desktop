@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=STranslate Linux
+GenericName=Translation and OCR Tool
+Comment=Translate text and recognize text from screenshots
+Exec=stranslate-linux
+Icon=stranslate-linux
+Terminal=false
+Categories=Utility;Translation;
+StartupNotify=true
