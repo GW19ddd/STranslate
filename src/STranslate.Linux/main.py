@@ -285,17 +285,17 @@ class MainWindow(Gtk.Window):
 
         top_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         top_bar.get_style_context().add_class("top-bar")
+        top_bar_event = Gtk.EventBox()
+        self.top_bar_event = top_bar_event
+        top_bar_event.add(top_bar)
+        top_bar_event.connect("button-press-event", self.on_top_bar_pressed)
         top_bar.pack_start(
             self.icon_button("view-pin-symbolic", "置顶", self.on_pin_clicked),
             False,
             False,
             0,
         )
-
-        drag_handle = Gtk.EventBox()
-        drag_handle.add(Gtk.Label(label="", hexpand=True))
-        drag_handle.connect("button-press-event", self.on_drag_handle_pressed)
-        top_bar.pack_start(drag_handle, True, True, 0)
+        top_bar.pack_start(Gtk.Label(label="", hexpand=True), True, True, 0)
 
         top_actions = [
             ("camera-photo-symbolic", "截图 OCR", self.on_ocr_clicked),
@@ -308,7 +308,7 @@ class MainWindow(Gtk.Window):
             top_bar.pack_start(
                 self.icon_button(icon_name, tooltip, handler), False, False, 0
             )
-        layout.pack_start(top_bar, False, False, 0)
+        layout.pack_start(top_bar_event, False, False, 0)
 
         self.source_combo = self.build_combo(
             translators.SOURCE_LANGUAGES, app.config["source_lang"]
@@ -464,6 +464,7 @@ class MainWindow(Gtk.Window):
         button.set_relief(Gtk.ReliefStyle.NONE)
         button.set_focus_on_click(False)
         button.get_style_context().add_class("toolbar-button")
+        button.connect("button-press-event", lambda *args: True)
         button.connect("clicked", handler)
         return button
 
@@ -511,7 +512,7 @@ class MainWindow(Gtk.Window):
         self.set_keep_above(self.pinned)
         self.set_status("已置顶" if self.pinned else "已取消置顶")
 
-    def on_drag_handle_pressed(self, widget, event):
+    def on_top_bar_pressed(self, widget, event):
         if event.button == 1:
             self.begin_move_drag(
                 event.button, int(event.x_root), int(event.y_root), event.time
