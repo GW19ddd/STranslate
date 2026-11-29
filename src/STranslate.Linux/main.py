@@ -850,6 +850,8 @@ class STranslateApplication(Gtk.Application):
             self.window.hide()
 
         def on_captured(image_path):
+            self.save_last_capture(image_path)
+
             def worker():
                 try:
                     text = ocr.recognize(image_path, self.config.get("ocr_lang", "chi_sim+eng"))
@@ -886,6 +888,20 @@ class STranslateApplication(Gtk.Application):
     def on_ocr_cancelled(self, message):
         self.show_window()
         self.set_status(message)
+
+    def save_last_capture(self, image_path):
+        if not image_path:
+            return
+        try:
+            data_dir = Path(
+                os.environ.get(
+                    "XDG_DATA_HOME", str(Path.home() / ".local" / "share")
+                )
+            ) / "stranslate-linux"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image_path, str(data_dir / "last_capture.png"))
+        except Exception:
+            pass
 
     def remove_temp_image(self, image_path):
         if not image_path:

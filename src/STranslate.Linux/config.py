@@ -12,7 +12,7 @@ DEFAULT_CONFIG = {
     "target_lang": "zh-CN",
     "backend": "auto",
     "ocr_lang": "chi_sim+eng",
-    "timeout": 12,
+    "timeout": 6,
     "hotkeys": {
         "clipboard_translate": "Alt+D",
         "ocr": "Ctrl+Alt+O",
@@ -47,6 +47,10 @@ def load_config():
         config["hotkeys"]["clipboard_translate"] = DEFAULT_CONFIG["hotkeys"][
             "clipboard_translate"
         ]
+        migrated = True
+    timeout = config.get("timeout")
+    if not isinstance(timeout, (int, float)) or timeout < 3 or timeout > 8:
+        config["timeout"] = DEFAULT_CONFIG["timeout"]
         migrated = True
     if migrated:
         save_config(config)

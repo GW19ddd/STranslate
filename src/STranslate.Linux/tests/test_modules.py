@@ -42,6 +42,15 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(loaded["backend"], "mymemory")
         self.assertEqual(loaded["hotkeys"]["ocr"], "F9")
 
+    def test_long_timeout_migrates_to_six_seconds(self):
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        config.CONFIG_FILE.write_text(
+            json.dumps({"timeout": 12, "hotkeys": {"clipboard_translate": "Alt+D"}}),
+            encoding="utf-8",
+        )
+        loaded = config.load_config()
+        self.assertEqual(loaded["timeout"], 6)
+
     def test_old_translate_hotkey_migrates_to_alt_d(self):
         config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         config.CONFIG_FILE.write_text(

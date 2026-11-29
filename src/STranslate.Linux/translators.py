@@ -2,6 +2,8 @@ import base64
 import html
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import TimeoutError as FuturesTimeout
 
 import requests
 
@@ -316,7 +318,14 @@ TRANSLATORS = {
 }
 
 
-def translate(text, source="auto", target="zh-CN", backend="auto", timeout=12):
+def _translate_with_backend(name, text, source, target, timeout):
+    result = TRANSLATORS[name](text, source, target, timeout).strip()
+    if not result:
+        raise ValueError("返回内容为空")
+    return result
+
+
+def translate(text, source="auto", target="zh-CN", backend="auto", timeout=6):
     text = (text or "").strip()
     if not text:
         raise ValueError("请输入要翻译的文本")
@@ -328,12 +337,21 @@ def translate(text, source="auto", target="zh-CN", backend="auto", timeout=12):
     ]
 
     errors = []
-    for name in order:
+    pool = ThreadPoolExecutor(max_workers=len(order))
+    try:
+        futures = {
+            pool.submit(_translate_with_backend, name, text, source, target, timeout): name
+            for name in order
+        }
         try:
-            result = TRANSLATORS[name](text, source, target, timeout).strip()
-            if not result:
-                raise ValueError("返回内容为空")
-            return result, name
-        except Exception as exc:
-            errors.append("{}: {}".format(BACKEND_LABELS[name], exc))
-    raise RuntimeError("\n".join(errors))
+            for future in as_completed(futures, timeout=timeout + 1):
+                name = futures[future]
+                try:
+                    return future.result(), name
+                except Exception as exc:
+                    errors.append("{}: {}".format(BACKEND_LABELS[name], exc))
+        except FuturesTimeout:
+            errors.append("翻译请求超时")
+    finally:
+        pool.shutdown(wait=False)
+    raise RuntimeError("\n".join(errors) or "没有可用的翻译后端")
