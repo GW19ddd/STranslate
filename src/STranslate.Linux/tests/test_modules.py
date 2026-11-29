@@ -1,9 +1,11 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -12,6 +14,7 @@ import config
 import history
 import hotkeys
 import ocr
+import screenshot
 import translators
 
 
@@ -121,6 +124,24 @@ class HotkeyTest(unittest.TestCase):
     def test_reject_unknown_modifier(self):
         with self.assertRaises(ValueError):
             hotkeys.parse_hotkey_spec("Foo+Bar")
+
+
+class ScreenshotTest(unittest.TestCase):
+    def test_capture_uses_logical_coordinates(self):
+        class FakePixbuf:
+            def savev(self, path, image_format, keys, values):
+                with open(path, "wb") as handle:
+                    handle.write(b"png")
+
+        root = object()
+        with mock.patch.object(
+            screenshot.Gdk, "get_default_root_window", return_value=root
+        ), mock.patch.object(
+            screenshot.Gdk, "pixbuf_get_from_window", return_value=FakePixbuf()
+        ) as capture:
+            path = screenshot.capture_region(10, 20, 100, 50)
+            self.assertEqual(capture.call_args[0][1:], (10, 20, 100, 50))
+            os.remove(path)
 
 
 class OcrTest(unittest.TestCase):

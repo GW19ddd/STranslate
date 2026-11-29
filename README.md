@@ -17,7 +17,7 @@ Ubuntu 20.04 可用的原生翻译与 OCR 客户端，基于 GTK3 构建，独�
 下载最新 Release 中的 `.deb` 包后安装：
 
 ```bash
-sudo apt install ./stranslate-linux_0.3.7_all.deb
+sudo apt install ./stranslate-linux_0.3.8_all.deb
 ```
 
 也可以从源码目录执行：
@@ -65,7 +65,7 @@ stranslate-linux
 
 ```bash
 cd src/STranslate.Linux
-./build_deb.sh 0.3.7
+./build_deb.sh 0.3.8
 ```
 
 生成的 `.deb` 文件位于当前目录。

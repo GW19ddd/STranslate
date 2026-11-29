@@ -147,30 +147,29 @@ class RegionSelector(Gtk.Window):
 
     def capture(self, x, y, width, height):
         try:
-            root = Gdk.get_default_root_window()
-            if root is None:
-                raise RuntimeError("无法访问 X11 根窗口")
-            scale = root.get_scale_factor() if hasattr(root, "get_scale_factor") else 1
-            pixbuf = Gdk.pixbuf_get_from_window(
-                root,
-                x * scale,
-                y * scale,
-                width * scale,
-                height * scale,
-            )
-            if pixbuf is None:
-                raise RuntimeError("截图失败")
-            handle, path = tempfile.mkstemp(prefix="stranslate-shot-", suffix=".png")
-            os.close(handle)
-            pixbuf.savev(path, "png", [], [])
-            self.destroy()
-            self.on_captured(path)
+            path = capture_region(x, y, width, height)
         except Exception as exc:
             callback = self.on_error
             self.destroy()
             if callback:
                 callback("截图失败：{}".format(exc))
+        else:
+            self.destroy()
+            self.on_captured(path)
         return False
+
+
+def capture_region(x, y, width, height):
+    root = Gdk.get_default_root_window()
+    if root is None:
+        raise RuntimeError("无法访问 X11 根窗口")
+    pixbuf = Gdk.pixbuf_get_from_window(root, x, y, width, height)
+    if pixbuf is None:
+        raise RuntimeError("截图失败")
+    handle, path = tempfile.mkstemp(prefix="stranslate-shot-", suffix=".png")
+    os.close(handle)
+    pixbuf.savev(path, "png", [], [])
+    return path
 
 
 def select_region(on_captured, on_cancelled=None, on_error=None):
