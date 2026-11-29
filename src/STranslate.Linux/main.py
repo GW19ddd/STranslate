@@ -465,7 +465,6 @@ class MainWindow(Gtk.Window):
         button.set_relief(Gtk.ReliefStyle.NONE)
         button.set_focus_on_click(False)
         button.get_style_context().add_class("toolbar-button")
-        button.connect("button-press-event", lambda *args: True)
         button.connect("clicked", handler)
         return button
 

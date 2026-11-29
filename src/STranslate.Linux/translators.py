@@ -108,7 +108,7 @@ EDGE_AUTH_URL = "https://edge.microsoft.com/translate/auth"
 EDGE_ENDPOINT = "https://api-edge.cognitive.microsofttranslator.com/translate"
 MYMEMORY_ENDPOINT = "https://api.mymemory.translated.net/get"
 
-_edge_token = {"value": None, "expires_at": 0.0}
+_edge_token_cache = {"value": None, "expires_at": 0.0}
 
 
 def split_text(text, limit=900):
@@ -181,10 +181,10 @@ def _jwt_expiry(token):
         return 0.0
 
 
-def _edge_token(timeout):
+def _get_get_edge_token(timeout):
     now = time.time()
-    if _edge_token["value"] and now < _edge_token["expires_at"]:
-        return _edge_token["value"]
+    if _edge_token_cache["value"] and now < _edge_token_cache["expires_at"]:
+        return _edge_token_cache["value"]
     response = requests.get(EDGE_AUTH_URL, headers={"User-Agent": USER_AGENT}, timeout=timeout)
     response.raise_for_status()
     token = response.text.strip().strip('"')
@@ -193,15 +193,15 @@ def _edge_token(timeout):
     expiry = _jwt_expiry(token)
     if not expiry or expiry - now < 60:
         expiry = now + 240
-    _edge_token["value"] = token
-    _edge_token["expires_at"] = expiry - 30
+    _edge_token_cache["value"] = token
+    _edge_token_cache["expires_at"] = expiry - 30
     return token
 
 
 def _microsoft_translate(text, source, target, timeout):
     if target == "auto":
         target = "en"
-    token = _edge_token(timeout)
+    token = _get_edge_token(timeout)
     results = []
     for chunk in split_text(text):
         params = {
@@ -222,8 +222,8 @@ def _microsoft_translate(text, source, target, timeout):
             timeout=timeout,
         )
         if response.status_code == 401:
-            _edge_token["value"] = None
-            token = _edge_token(timeout)
+            _edge_token_cache["value"] = None
+            token = _get_edge_token(timeout)
             response = requests.post(
                 EDGE_ENDPOINT,
                 params=params,
@@ -288,7 +288,10 @@ def translate(text, source="auto", target="zh-CN", backend="auto", timeout=12):
         raise ValueError("请输入要翻译的文本")
     if backend not in BACKEND_LABELS:
         backend = "auto"
-    order = ["google", "microsoft", "mymemory"] if backend == "auto" else [backend]
+    preferred = ["mymemory", "microsoft", "google"]
+    order = preferred if backend == "auto" else [backend] + [
+        name for name in preferred if name != backend
+    ]
 
     errors = []
     for name in order:

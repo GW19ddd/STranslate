@@ -39,12 +39,17 @@ def load_config():
             config[key] = value
 
     stored_hotkeys = data.get("hotkeys", {})
-    if isinstance(stored_hotkeys, dict):
+    migrated = False
+    if isinstance(stored_hotkeys, dict) and "translate" in stored_hotkeys:
         config["hotkeys"].pop("translate", None)
+        migrated = True
     if not config["hotkeys"].get("clipboard_translate"):
         config["hotkeys"]["clipboard_translate"] = DEFAULT_CONFIG["hotkeys"][
             "clipboard_translate"
         ]
+        migrated = True
+    if migrated:
+        save_config(config)
     return config
 
 

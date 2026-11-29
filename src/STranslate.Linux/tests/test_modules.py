@@ -98,6 +98,7 @@ class TranslatorTest(unittest.TestCase):
             raise RuntimeError("网络失败")
 
         translators.TRANSLATORS["google"] = boom
+        translators.TRANSLATORS["mymemory"] = boom
         translators.TRANSLATORS["microsoft"] = lambda *args: "回退译文"
         result, backend = translators.translate("hello")
         self.assertEqual(result, "回退译文")
