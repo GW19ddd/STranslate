@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,17 @@ class ConfigTest(unittest.TestCase):
         loaded = config.load_config()
         self.assertEqual(loaded["backend"], "mymemory")
         self.assertEqual(loaded["hotkeys"]["ocr"], "F9")
+
+    def test_old_translate_hotkey_migrates_to_alt_d(self):
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        config.CONFIG_FILE.write_text(
+            json.dumps({"hotkeys": {"translate": "Return", "ocr": "Alt+S"}}),
+            encoding="utf-8",
+        )
+        loaded = config.load_config()
+        self.assertEqual(loaded["hotkeys"]["clipboard_translate"], "Alt+D")
+        self.assertEqual(loaded["hotkeys"]["ocr"], "Alt+S")
+        self.assertNotIn("translate", loaded["hotkeys"])
 
 
 class HistoryTest(unittest.TestCase):

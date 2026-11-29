@@ -75,7 +75,7 @@ class HotkeyManager:
                 self.root.grab_key(
                     keycode,
                     mask,
-                    True,
+                    False,
                     X.GrabModeAsync,
                     X.GrabModeAsync,
                 )

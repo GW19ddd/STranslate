@@ -10,7 +10,7 @@ Ubuntu 20.04 可用的原生翻译与 OCR 客户端。该版本独立于原有 W
 - 截图 OCR：X11 区域截图 + 本地 Tesseract 识别。
 - 系统托盘：显示/隐藏窗口、翻译剪贴板、截图 OCR、历史、设置、退出。
 - 右上角 `X` 隐藏到托盘并保持后台运行；真正退出请使用托盘“退出”或 `Ctrl+Q`。
-- 全局热键：默认 `Ctrl+Alt+T` 翻译剪贴板、`Ctrl+Alt+O` 截图 OCR、`Ctrl+Alt+S` 显示窗口；可在设置中按键录制或清空禁用。
+- 全局热键：默认 `Alt+D` 翻译剪贴板、`Ctrl+Alt+O` 截图 OCR、`Ctrl+Alt+S` 显示窗口；可在设置中按键录制或清空禁用。
 - 配置与历史：JSON 配置保存在 `~/.config/stranslate-linux/`，历史记录保存在 `~/.local/share/stranslate-linux/history.db`。
 
 ## 安装
@@ -32,8 +32,8 @@ stranslate-linux
 也可以生成并安装 `.deb` 包：
 
 ```bash
-./build_deb.sh 0.3.1
-sudo apt install ./stranslate-linux_0.3.1_all.deb
+./build_deb.sh 0.3.2
+sudo apt install ./stranslate-linux_0.3.2_all.deb
 ```
 
 卸载：
@@ -54,11 +54,11 @@ sudo apt remove stranslate-linux
 
 | 快捷键 | 功能 |
 | --- | --- |
-| `Ctrl+Enter` | 翻译当前输入 |
+| `Enter` | 翻译当前输入（`Shift+Enter` 换行） |
 | `Ctrl+O` | 截图 OCR |
 | `Ctrl+Shift+C` | 复制译文 |
 | `Ctrl+Q` | 退出 |
-| `Ctrl+Alt+T` | 翻译剪贴板（全局，X11） |
+| `Alt+D` | 翻译剪贴板（全局，X11） |
 | `Ctrl+Alt+O` | 截图 OCR（全局，X11） |
 | `Ctrl+Alt+S` | 显示窗口（全局，X11） |
 

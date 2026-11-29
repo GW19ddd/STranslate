@@ -17,7 +17,7 @@ Ubuntu 20.04 可用的原生翻译与 OCR 客户端，基于 GTK3 构建，独�
 下载最新 Release 中的 `.deb` 包后安装：
 
 ```bash
-sudo apt install ./stranslate-linux_0.3.1_all.deb
+sudo apt install ./stranslate-linux_0.3.2_all.deb
 ```
 
 也可以从源码目录执行：
@@ -36,7 +36,8 @@ stranslate-linux
 
 ## 使用
 
-- 输入文本后按 `Ctrl+Enter` 翻译。
+- 输入文本后按 `Enter` 翻译，`Shift+Enter` 换行。
+- 按 `Alt+D` 自动翻译剪贴板中的文字并弹出窗口。
 - 点击顶部相机图标或按 `Ctrl+O` 选择屏幕区域进行 OCR。
 - 结果卡片底部可朗读、复制或清空译文。
 - 托盘菜单支持显示/隐藏窗口、翻译剪贴板、截图 OCR、历史、设置和退出。
@@ -54,7 +55,7 @@ stranslate-linux
 
 | 热键 | 功能 |
 | --- | --- |
-| `Ctrl+Alt+T` | 翻译剪贴板 |
+| `Alt+D` | 翻译剪贴板 |
 | `Ctrl+Alt+O` | 截图 OCR |
 | `Ctrl+Alt+S` | 显示窗口 |
 
@@ -62,7 +63,7 @@ stranslate-linux
 
 ```bash
 cd src/STranslate.Linux
-./build_deb.sh 0.3.1
+./build_deb.sh 0.3.2
 ```
 
 生成的 `.deb` 文件位于当前目录。

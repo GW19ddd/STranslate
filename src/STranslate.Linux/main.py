@@ -151,7 +151,7 @@ class HotkeyButton(Gtk.Button):
 
 class SettingsDialog(Gtk.Dialog):
     HOTKEY_ROWS = [
-        ("translate", "翻译热键"),
+        ("clipboard_translate", "剪贴板翻译热键"),
         ("ocr", "截图 OCR 热键"),
         ("show", "显示窗口热键"),
     ]
@@ -320,6 +320,7 @@ class MainWindow(Gtk.Window):
         input_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         input_card.get_style_context().add_class("card")
         self.source_view = self.build_text_view(editable=True)
+        self.source_view.connect("key-press-event", self.on_source_key_press)
         input_card.pack_start(self.build_scrolled(self.source_view), True, True, 0)
         input_card.pack_start(
             self.build_action_bar(
@@ -604,6 +605,14 @@ class MainWindow(Gtk.Window):
     def current_backend(self):
         return self.app.config.get("backend", "auto")
 
+    def on_source_key_press(self, view, event):
+        if event.keyval == Gdk.KEY_Return and not (
+            event.state & Gdk.ModifierType.SHIFT_MASK
+        ):
+            self.on_translate_clicked()
+            return True
+        return False
+
     def on_translate_clicked(self, *args):
         self.app.translate_text(
             self.get_input_text(),
@@ -695,7 +704,7 @@ class STranslateApplication(Gtk.Application):
         self._build_tray()
         self.hotkey_manager = hotkeys.HotkeyManager(
             {
-                "translate": self.translate_clipboard,
+                "clipboard_translate": self.translate_clipboard,
                 "ocr": self.start_ocr,
                 "show": self.toggle_window,
             }
@@ -771,16 +780,18 @@ class STranslateApplication(Gtk.Application):
         timeout = int(self.config.get("timeout", 12))
         self.set_status("正在翻译...")
         if self.window is not None:
-            self.window.set_result_provider("正在翻译...")
+            GLib.idle_add(self.window.set_result_provider, "正在翻译...")
         started_at = time.monotonic()
 
         def worker():
             try:
                 result, used = translators.translate(text, source, target, backend, timeout)
             except Exception as exc:
-                GLib.idle_add(self.set_status, "翻译失败：{}".format(exc))
+                message = "翻译失败：{}".format(exc)
+                GLib.idle_add(self.set_status, message)
                 if self.window is not None:
                     GLib.idle_add(self.window.set_result_provider, "翻译失败")
+                    GLib.idle_add(show_message, self.window, message)
                 return
             elapsed = time.monotonic() - started_at
 
@@ -804,6 +815,8 @@ class STranslateApplication(Gtk.Application):
         if not screenshot.capture_supported():
             self.show_window()
             self.set_status(screenshot.WAYLAND_MESSAGE)
+            if self.window is not None:
+                show_message(self.window, screenshot.WAYLAND_MESSAGE)
             return
         if self.window is not None:
             self.window.hide()
@@ -839,6 +852,8 @@ class STranslateApplication(Gtk.Application):
         self.remove_temp_image(image_path)
         self.show_window()
         self.set_status(message)
+        if self.window is not None:
+            show_message(self.window, message)
 
     def on_ocr_cancelled(self, message):
         self.show_window()

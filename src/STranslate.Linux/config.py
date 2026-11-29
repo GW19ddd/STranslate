@@ -14,7 +14,7 @@ DEFAULT_CONFIG = {
     "ocr_lang": "chi_sim+eng",
     "timeout": 12,
     "hotkeys": {
-        "translate": "Ctrl+Alt+T",
+        "clipboard_translate": "Alt+D",
         "ocr": "Ctrl+Alt+O",
         "show": "Ctrl+Alt+S",
     },
@@ -37,6 +37,14 @@ def load_config():
             config["hotkeys"].update(value)
         elif key in config:
             config[key] = value
+
+    stored_hotkeys = data.get("hotkeys", {})
+    if isinstance(stored_hotkeys, dict):
+        config["hotkeys"].pop("translate", None)
+    if not config["hotkeys"].get("clipboard_translate"):
+        config["hotkeys"]["clipboard_translate"] = DEFAULT_CONFIG["hotkeys"][
+            "clipboard_translate"
+        ]
     return config
 
 
