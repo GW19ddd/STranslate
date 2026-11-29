@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 import os
 import shutil
 import subprocess
@@ -610,11 +610,35 @@ class MainWindow(Gtk.Window):
         return self.app.config.get("backend", "auto")
 
     def on_source_key_press(self, view, event):
-        if event.keyval == Gdk.KEY_Return and not (
-            event.state & Gdk.ModifierType.SHIFT_MASK
+        if event.keyval not in (
+            Gdk.KEY_Return,
+            Gdk.KEY_KP_Enter,
+            Gdk.KEY_ISO_Enter,
         ):
-            self.on_translate_clicked()
-            return True
+            return False
+        if event.state & Gdk.ModifierType.SHIFT_MASK:
+            return False
+        buffer = view.get_buffer()
+        mark = buffer.create_mark(
+            None, buffer.get_iter_at_mark(buffer.get_insert()), True
+        )
+
+        def translate_after_input():
+            # 输入法在默认处理阶段提交预编辑文本；若回车未被输入法
+            # 消费，默认处理会插入换行符，这里需要移除后再翻译
+            try:
+                start = buffer.get_iter_at_mark(mark)
+                end = start.copy()
+                if end.forward_char() and buffer.get_text(start, end, True) == "\n":
+                    buffer.delete(start, end)
+                buffer.delete_mark(mark)
+            finally:
+                self.on_translate_clicked()
+            return False
+
+        # 不拦截回车事件，让输入法（如中文拼音）先提交预编辑，
+        # 再在主循环空闲时以完整文本触发翻译
+        GLib.idle_add(translate_after_input)
         return False
 
     def on_translate_clicked(self, *args):

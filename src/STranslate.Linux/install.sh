@@ -53,7 +53,7 @@ fi
 WRAPPER="$(mktemp)"
 cat > "${WRAPPER}" <<EOF
 #!/usr/bin/env bash
-exec python3 "${APP_DIR}/main.py" "\$@"
+exec /usr/bin/python3 "${APP_DIR}/main.py" "\$@"
 EOF
 ${SUDO} install -m 0755 "${WRAPPER}" "${BIN_DIR}/${APP_NAME}"
 rm -f "${WRAPPER}"

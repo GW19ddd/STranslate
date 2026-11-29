@@ -34,8 +34,8 @@ stranslate-linux
 也可以生成并安装 `.deb` 包：
 
 ```bash
-./build_deb.sh 0.3.6
-sudo apt install ./stranslate-linux_0.3.6_all.deb
+./build_deb.sh 0.3.7
+sudo apt install ./stranslate-linux_0.3.7_all.deb
 ```
 
 卸载：

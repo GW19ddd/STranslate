@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="stranslate-linux"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${1:-0.3.6}"
+VERSION="${1:-0.3.7}"
 OUTPUT="${2:-${SCRIPT_DIR}/${APP_NAME}_${VERSION}_all.deb}"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -47,7 +47,7 @@ fi
 
 cat > "${PKG_DIR}/usr/bin/${APP_NAME}" <<EOF
 #!/usr/bin/env bash
-exec python3 /usr/share/${APP_NAME}/main.py "\$@"
+exec /usr/bin/python3 /usr/share/${APP_NAME}/main.py "\$@"
 EOF
 chmod 0755 "${PKG_DIR}/usr/bin/${APP_NAME}"
 install -m 0644 "${SCRIPT_DIR}/${APP_NAME}.desktop" \
