@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 import os
+import shutil
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import gi
@@ -178,6 +181,7 @@ class HistoryDialog(Gtk.Dialog):
         if parent is not None:
             parent.set_input_text(row[3])
             parent.set_output_text(row[4])
+            parent.set_result_provider("历史记录")
             parent.set_status("已从历史记录载入")
 
 
@@ -185,80 +189,131 @@ class MainWindow(Gtk.Window):
     def __init__(self, app):
         Gtk.Window.__init__(self, title="STranslate Linux", application=app)
         self.app = app
-        self.set_default_size(880, 580)
+        self.set_decorated(False)
+        self.set_default_size(760, 520)
         self.set_position(Gtk.WindowPosition.CENTER)
+        self.pinned = False
+        self.apply_css()
 
-        header = Gtk.HeaderBar()
-        header.set_show_close_button(True)
-        header.set_title("STranslate Linux")
-        header.set_subtitle("翻译与截图 OCR")
+        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        layout.set_border_width(10)
 
-        history_button = Gtk.Button.new_from_icon_name(
-            "accessories-dictionary-symbolic", Gtk.IconSize.BUTTON
-        )
-        history_button.set_tooltip_text("翻译历史")
-        history_button.connect("clicked", self.on_history_clicked)
-        header.pack_end(history_button)
-
-        settings_button = Gtk.Button.new_from_icon_name(
-            "preferences-system-symbolic", Gtk.IconSize.BUTTON
-        )
-        settings_button.set_tooltip_text("设置")
-        settings_button.connect("clicked", self.on_settings_clicked)
-        header.pack_end(settings_button)
-        self.set_titlebar(header)
-
-        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        toolbar.set_border_width(8)
-
-        self.source_combo = self.build_combo(translators.SOURCE_LANGUAGES, app.config["source_lang"])
-        self.target_combo = self.build_combo(translators.TARGET_LANGUAGES, app.config["target_lang"])
-        self.backend_combo = self.build_combo(
-            [(key, label) for key, label in translators.BACKEND_LABELS.items()],
-            app.config.get("backend", "auto"),
+        top_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        top_bar.get_style_context().add_class("top-bar")
+        top_bar.pack_start(
+            self.icon_button("view-pin-symbolic", "置顶", self.on_pin_clicked),
+            False,
+            False,
+            0,
         )
 
-        swap_button = Gtk.Button.new_from_icon_name(
-            "object-flip-horizontal-symbolic", Gtk.IconSize.BUTTON
+        drag_handle = Gtk.EventBox()
+        drag_handle.add(Gtk.Label(label="", hexpand=True))
+        drag_handle.connect("button-press-event", self.on_drag_handle_pressed)
+        top_bar.pack_start(drag_handle, True, True, 0)
+
+        top_actions = [
+            ("camera-photo-symbolic", "截图 OCR", self.on_ocr_clicked),
+            ("view-refresh-symbolic", "翻译", self.on_translate_clicked),
+            ("accessories-dictionary-symbolic", "翻译历史", self.on_history_clicked),
+            ("preferences-system-symbolic", "设置", self.on_settings_clicked),
+            ("window-close-symbolic", "退出", lambda *args: self.app.quit_app()),
+        ]
+        for icon_name, tooltip, handler in top_actions:
+            top_bar.pack_start(
+                self.icon_button(icon_name, tooltip, handler), False, False, 0
+            )
+        layout.pack_start(top_bar, False, False, 0)
+
+        self.source_combo = self.build_combo(
+            translators.SOURCE_LANGUAGES, app.config["source_lang"]
         )
-        swap_button.set_tooltip_text("交换语言")
-        swap_button.connect("clicked", self.on_swap_clicked)
+        self.target_combo = self.build_combo(
+            translators.TARGET_LANGUAGES, app.config["target_lang"]
+        )
 
-        translate_button = Gtk.Button(label="翻译")
-        translate_button.connect("clicked", self.on_translate_clicked)
-        ocr_button = Gtk.Button(label="截图 OCR")
-        ocr_button.connect("clicked", self.on_ocr_clicked)
-        copy_button = Gtk.Button(label="复制结果")
-        copy_button.connect("clicked", self.on_copy_clicked)
-        clear_button = Gtk.Button(label="清空")
-        clear_button.connect("clicked", self.on_clear_clicked)
-
-        toolbar.pack_start(self.source_combo, False, False, 0)
-        toolbar.pack_start(swap_button, False, False, 0)
-        toolbar.pack_start(self.target_combo, False, False, 0)
-        toolbar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 2)
-        toolbar.pack_start(self.backend_combo, False, False, 0)
-        toolbar.pack_start(translate_button, False, False, 0)
-        toolbar.pack_start(ocr_button, False, False, 0)
-        toolbar.pack_start(copy_button, False, False, 0)
-        toolbar.pack_start(clear_button, False, False, 0)
-
-        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
-        paned.set_position(430)
+        input_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        input_card.get_style_context().add_class("card")
         self.source_view = self.build_text_view(editable=True)
+        input_card.pack_start(self.build_scrolled(self.source_view), True, True, 0)
+        input_card.pack_start(
+            self.build_action_bar(
+                [
+                    ("media-playback-start-symbolic", "朗读原文", self.on_speak_source_clicked),
+                    ("edit-copy-symbolic", "复制原文", self.on_copy_source_clicked),
+                    ("format-justify-fill-symbolic", "切换换行", self.on_wrap_clicked),
+                    ("edit-clear-symbolic", "清空", self.on_clear_clicked),
+                ]
+            ),
+            False,
+            False,
+            0,
+        )
+        layout.pack_start(input_card, True, True, 0)
+
+        lang_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        lang_box.pack_start(self.source_combo, True, True, 0)
+        swap_button = self.icon_button(
+            "object-flip-horizontal-symbolic", "交换语言", self.on_swap_clicked
+        )
+        lang_box.pack_start(swap_button, False, False, 0)
+        lang_box.pack_start(self.target_combo, True, True, 0)
+        layout.pack_start(lang_box, False, False, 0)
+
+        result_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        result_card.get_style_context().add_class("card")
+
+        result_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        result_header.pack_start(
+            Gtk.Image.new_from_icon_name(
+                "applications-internet-symbolic", Gtk.IconSize.SMALL_TOOLBAR
+            ),
+            False,
+            False,
+            0,
+        )
+        self.provider_label = Gtk.Label(label="翻译结果")
+        self.provider_label.set_xalign(0)
+        self.provider_label.set_hexpand(True)
+        self.provider_label.get_style_context().add_class("provider")
+        self.elapsed_label = Gtk.Label(label="")
+        self.elapsed_label.get_style_context().add_class("elapsed")
+        self.collapse_button = self.icon_button(
+            "pan-down-symbolic", "折叠或展开译文", self.on_toggle_result
+        )
+        result_header.pack_start(self.provider_label, True, True, 0)
+        result_header.pack_start(self.elapsed_label, False, False, 0)
+        result_header.pack_start(self.collapse_button, False, False, 0)
+        result_card.pack_start(result_header, False, False, 0)
+
+        self.result_revealer = Gtk.Revealer()
+        self.result_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_UP)
+        self.result_revealer.set_reveal_child(True)
+        result_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.result_view = self.build_text_view(editable=False)
-        paned.pack1(self.build_editor_box("原文", self.source_view), True, False)
-        paned.pack2(self.build_editor_box("译文", self.result_view), True, False)
+        result_content.pack_start(self.build_scrolled(self.result_view), True, True, 0)
+        result_content.pack_start(
+            self.build_action_bar(
+                [
+                    ("media-playback-start-symbolic", "朗读译文", self.on_speak_result_clicked),
+                    ("edit-copy-symbolic", "复制译文", self.on_copy_clicked),
+                    ("edit-clear-symbolic", "清空译文", self.on_clear_result_clicked),
+                ]
+            ),
+            False,
+            False,
+            0,
+        )
+        self.result_revealer.add(result_content)
+        result_card.pack_start(self.result_revealer, True, True, 0)
+        layout.pack_start(result_card, True, True, 0)
 
         self.status_label = Gtk.Label(label="就绪")
         self.status_label.set_xalign(0)
+        self.status_label.get_style_context().add_class("status")
         status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        status_box.set_border_width(6)
+        status_box.set_border_width(2)
         status_box.pack_start(self.status_label, True, True, 0)
-
-        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        layout.pack_start(toolbar, False, False, 0)
-        layout.pack_start(paned, True, True, 0)
         layout.pack_start(status_box, False, False, 0)
         self.add(layout)
 
@@ -275,8 +330,60 @@ class MainWindow(Gtk.Window):
         self.connect("delete-event", self.on_delete_event)
         self.show_all()
 
+    def apply_css(self):
+        css = b"""
+        .window { background-color: #eef3f8; }
+        .top-bar {
+            background-color: #f7f9fc;
+            border: 1px solid #d6e0eb;
+            border-radius: 10px;
+            padding: 3px 6px;
+        }
+        .card {
+            background-color: #ffffff;
+            border: 1px solid #d6e0eb;
+            border-radius: 10px;
+            padding: 8px;
+        }
+        .toolbar-button, .card-button {
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            padding: 4px;
+        }
+        .toolbar-button:hover, .card-button:hover { background-color: #e2ebf5; }
+        .toolbar-button:active, .card-button:active { background-color: #d2e0ef; }
+        .combo {
+            background-color: #ffffff;
+            border: 1px solid #cfdae6;
+            border-radius: 8px;
+            padding: 4px 8px;
+        }
+        .status { color: #5c6b7a; font-size: 11px; }
+        .provider { font-weight: 600; }
+        .elapsed { color: #718096; font-size: 11px; }
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css)
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        self.get_style_context().add_class("window")
+
+    def icon_button(self, icon_name, tooltip, handler):
+        button = Gtk.Button.new_from_icon_name(icon_name, Gtk.IconSize.BUTTON)
+        button.set_tooltip_text(tooltip)
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.set_focus_on_click(False)
+        button.get_style_context().add_class("toolbar-button")
+        button.connect("clicked", handler)
+        return button
+
     def build_combo(self, items, active_id):
         combo = Gtk.ComboBoxText()
+        combo.get_style_context().add_class("combo")
         for key, label in items:
             combo.append(key, label)
         if active_id is not None:
@@ -292,23 +399,98 @@ class MainWindow(Gtk.Window):
         view.set_cursor_visible(editable)
         view.set_left_margin(12)
         view.set_right_margin(12)
-        view.set_top_margin(10)
-        view.set_bottom_margin(10)
-        if not editable:
-            view.set_property("cursor-visible", False)
+        view.set_top_margin(8)
+        view.set_bottom_margin(8)
         return view
 
-    def build_editor_box(self, title, view):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        label = Gtk.Label(label=title)
-        label.set_xalign(0)
-        label.set_markup("<b>{}</b>".format(title))
+    def build_scrolled(self, view):
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         scrolled.add(view)
-        box.pack_start(label, False, False, 0)
-        box.pack_start(scrolled, True, True, 0)
+        return scrolled
+
+    def build_action_bar(self, actions):
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        for icon_name, tooltip, handler in actions:
+            button = Gtk.Button.new_from_icon_name(icon_name, Gtk.IconSize.BUTTON)
+            button.set_tooltip_text(tooltip)
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            button.get_style_context().add_class("card-button")
+            button.connect("clicked", handler)
+            box.pack_start(button, False, False, 0)
         return box
+
+    def on_pin_clicked(self, button):
+        self.pinned = not self.pinned
+        self.set_keep_above(self.pinned)
+        self.set_status("已置顶" if self.pinned else "已取消置顶")
+
+    def on_drag_handle_pressed(self, widget, event):
+        if event.button == 1:
+            self.begin_move_drag(
+                event.button, int(event.x_root), int(event.y_root), event.time
+            )
+        return True
+
+    def on_wrap_clicked(self, button):
+        current = self.source_view.get_wrap_mode()
+        new_mode = (
+            Gtk.WrapMode.NONE
+            if current == Gtk.WrapMode.WORD_CHAR
+            else Gtk.WrapMode.WORD_CHAR
+        )
+        self.source_view.set_wrap_mode(new_mode)
+        self.result_view.set_wrap_mode(new_mode)
+        self.set_status("已切换自动换行")
+
+    def on_toggle_result(self, button):
+        revealed = self.result_revealer.get_reveal_child()
+        self.result_revealer.set_reveal_child(not revealed)
+        icon_name = "pan-up-symbolic" if revealed else "pan-down-symbolic"
+        button.set_image(
+            Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.BUTTON)
+        )
+
+    def speak(self, text):
+        text = (text or "").strip()
+        if not text:
+            self.set_status("没有可朗读的文本")
+            return
+        for program in ("spd-say", "espeak"):
+            if shutil.which(program):
+                subprocess.Popen(
+                    [program, text],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                self.set_status("已开始朗读")
+                return
+        self.set_status("未安装语音工具，可执行：sudo apt install espeak")
+
+    def on_speak_source_clicked(self, button):
+        self.speak(self.get_input_text())
+
+    def on_copy_source_clicked(self, button):
+        text = self.get_input_text()
+        if not text.strip():
+            self.set_status("原文为空，无法复制")
+            return
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(text, -1)
+        self.set_status("原文已复制到剪贴板")
+
+    def on_speak_result_clicked(self, button):
+        self.speak(get_text_view(self.result_view))
+
+    def on_clear_result_clicked(self, button):
+        self.set_output_text("")
+        self.set_result_provider("翻译结果")
+        self.set_status("译文已清空")
+
+    def set_result_provider(self, provider, elapsed=None):
+        self.provider_label.set_label(provider or "翻译结果")
+        self.elapsed_label.set_label(
+            "{:.2f}".format(elapsed) if elapsed is not None else ""
+        )
 
     def on_delete_event(self, widget, event):
         if self.app.quitting:
@@ -335,7 +517,7 @@ class MainWindow(Gtk.Window):
         return self.target_combo.get_active_id() or "zh-CN"
 
     def current_backend(self):
-        return self.backend_combo.get_active_id() or "auto"
+        return self.app.config.get("backend", "auto")
 
     def on_translate_clicked(self, *args):
         self.app.translate_text(
@@ -359,6 +541,7 @@ class MainWindow(Gtk.Window):
     def on_clear_clicked(self, *args):
         self.set_input_text("")
         self.set_output_text("")
+        self.set_result_provider("翻译结果")
         self.set_status("已清空")
 
     def on_swap_clicked(self, *args):
@@ -385,7 +568,6 @@ class MainWindow(Gtk.Window):
             else:
                 self.app.config.update(values)
                 config.save_config(self.app.config)
-                self.backend_combo.set_active_id(values["backend"])
                 self.app.hotkey_manager.configure(self.app.config["hotkeys"])
                 error = self.app.hotkey_manager.error_message
                 self.set_status("设置已保存" + ("；" + error if error else ""))
@@ -494,18 +676,25 @@ class STranslateApplication(Gtk.Application):
         backend = backend or self.config.get("backend", "auto")
         timeout = int(self.config.get("timeout", 12))
         self.set_status("正在翻译...")
+        if self.window is not None:
+            self.window.set_result_provider("正在翻译...")
+        started_at = time.monotonic()
 
         def worker():
             try:
                 result, used = translators.translate(text, source, target, backend, timeout)
             except Exception as exc:
                 GLib.idle_add(self.set_status, "翻译失败：{}".format(exc))
+                if self.window is not None:
+                    GLib.idle_add(self.window.set_result_provider, "翻译失败")
                 return
+            elapsed = time.monotonic() - started_at
 
             def finish():
                 if self.window is not None:
                     self.window.set_output_text(result)
                     label = translators.BACKEND_LABELS.get(used, used)
+                    self.window.set_result_provider(label, elapsed)
                     self.window.set_status("翻译完成（{}）".format(label))
                 try:
                     history.add(source, target, text, result, used)

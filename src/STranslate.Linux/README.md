@@ -4,6 +4,7 @@ Ubuntu 20.04 可用的原生翻译与 OCR 客户端。该版本独立于原有 W
 
 ## 功能
 
+- 接近 Windows 版的界面：顶部图标栏、上下卡片布局、语言切换行、结果卡片显示后端与耗时。
 - 文本翻译：Google、Microsoft Edge、MyMemory 自动回退。
 - 剪贴板翻译：托盘菜单或全局热键触发。
 - 截图 OCR：X11 区域截图 + 本地 Tesseract 识别。
@@ -30,8 +31,8 @@ stranslate-linux
 也可以生成并安装 `.deb` 包：
 
 ```bash
-./build_deb.sh 0.1.0
-sudo apt install ./stranslate-linux_0.1.0_all.deb
+./build_deb.sh 0.2.0
+sudo apt install ./stranslate-linux_0.2.0_all.deb
 ```
 
 卸载：

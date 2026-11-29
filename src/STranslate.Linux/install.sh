@@ -32,7 +32,7 @@ ${SUDO} apt-get install -y "${PACKAGES[@]}"
 
 echo "安装程序文件..."
 ${SUDO} mkdir -p "${APP_DIR}" "${BIN_DIR}" "${DESKTOP_DIR}" "${ICON_DIR}"
-for file in main.py config.py history.py hotkeys.py ocr.py screenshot.py translators.py; do
+for file in main.py config.py history.py hotkeys.py ocr.py screenshot.py translators.py style.css; do
   ${SUDO} install -m 0755 "${SCRIPT_DIR}/${file}" "${APP_DIR}/${file}"
 done
 

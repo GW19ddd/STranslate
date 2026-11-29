@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="stranslate-linux"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${1:-0.1.0}"
+VERSION="${1:-0.2.0}"
 OUTPUT="${2:-${SCRIPT_DIR}/${APP_NAME}_${VERSION}_all.deb}"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -28,7 +28,7 @@ Description: GTK translation and OCR tool for Ubuntu 20.04
  global hotkeys on X11 sessions.
 EOF
 
-for file in main.py config.py history.py hotkeys.py ocr.py screenshot.py translators.py; do
+for file in main.py config.py history.py hotkeys.py ocr.py screenshot.py translators.py style.css; do
   install -m 0755 "${SCRIPT_DIR}/${file}" "${PKG_DIR}/usr/share/${APP_NAME}/${file}"
 done
 
