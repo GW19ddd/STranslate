@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="stranslate-linux"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${1:-0.3.0}"
+VERSION="${1:-0.3.1}"
 OUTPUT="${2:-${SCRIPT_DIR}/${APP_NAME}_${VERSION}_all.deb}"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT

@@ -302,7 +302,7 @@ class MainWindow(Gtk.Window):
             ("view-refresh-symbolic", "翻译", self.on_translate_clicked),
             ("accessories-dictionary-symbolic", "翻译历史", self.on_history_clicked),
             ("preferences-system-symbolic", "设置", self.on_settings_clicked),
-            ("window-close-symbolic", "退出", lambda *args: self.app.quit_app()),
+            ("window-close-symbolic", "隐藏到后台", lambda *args: self.app.hide_to_tray()),
         ]
         for icon_name, tooltip, handler in top_actions:
             top_bar.pack_start(
@@ -687,6 +687,7 @@ class STranslateApplication(Gtk.Application):
         self.window = None
         self.quitting = False
         self.hotkey_manager = None
+        self.tray_available = False
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -728,6 +729,14 @@ class STranslateApplication(Gtk.Application):
             self.window.hide()
         else:
             self.show_window()
+
+    def hide_to_tray(self):
+        if self.window is None or not self.window.get_visible():
+            return
+        if not self.tray_available:
+            self.set_status("托盘不可用，无法隐藏到后台")
+            return
+        self.window.hide()
 
     def translate_clipboard(self):
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
@@ -873,6 +882,7 @@ class STranslateApplication(Gtk.Application):
                 )
                 self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
                 self.indicator.set_menu(menu)
+                self.tray_available = True
                 return
             except Exception:
                 pass
@@ -888,6 +898,7 @@ class STranslateApplication(Gtk.Application):
                 ),
             )
             self.status_icon.connect("activate", lambda icon: self.toggle_window())
+            self.tray_available = True
         except Exception:
             pass
 
