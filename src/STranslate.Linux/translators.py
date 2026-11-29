@@ -31,9 +31,10 @@ TARGET_LANGUAGES = LANGUAGES[1:]
 
 BACKEND_LABELS = {
     "auto": "自动选择",
-    "google": "Google",
-    "microsoft": "Microsoft Edge",
+    "google_alt": "Google 备用",
     "mymemory": "MyMemory",
+    "microsoft": "Microsoft Edge",
+    "google": "Google",
 }
 
 GOOGLE_CODES = {
@@ -104,6 +105,7 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36"
 )
 GOOGLE_ENDPOINT = "https://translate.google.com/translate_a/single"
+GOOGLE_ALT_ENDPOINT = "https://clients5.google.com/translate_a/t"
 EDGE_AUTH_URL = "https://edge.microsoft.com/translate/auth"
 EDGE_ENDPOINT = "https://api-edge.cognitive.microsofttranslator.com/translate"
 MYMEMORY_ENDPOINT = "https://api.mymemory.translated.net/get"
@@ -171,6 +173,37 @@ def _google_translate(text, source, target, timeout):
     return _join_chunks(results)
 
 
+def _google_alt_translate(text, source, target, timeout):
+    if target == "auto":
+        target = "en"
+    results = []
+    for chunk in split_text(text):
+        response = requests.get(
+            GOOGLE_ALT_ENDPOINT,
+            params={
+                "client": "dict-chrome-ex",
+                "sl": GOOGLE_CODES.get(source, "auto"),
+                "tl": GOOGLE_CODES.get(target, "en"),
+                "q": chunk,
+            },
+            headers={"User-Agent": USER_AGENT},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        translated = ""
+        if isinstance(payload, list):
+            for item in payload:
+                if isinstance(item, str):
+                    translated += item
+                elif isinstance(item, list) and item:
+                    translated += str(item[0])
+        if not translated.strip():
+            raise ValueError("Google 备用接口未返回译文")
+        results.append(translated)
+    return _join_chunks(results)
+
+
 def _jwt_expiry(token):
     try:
         payload = token.split(".")[1]
@@ -181,7 +214,7 @@ def _jwt_expiry(token):
         return 0.0
 
 
-def _get_get_edge_token(timeout):
+def _get_edge_token(timeout):
     now = time.time()
     if _edge_token_cache["value"] and now < _edge_token_cache["expires_at"]:
         return _edge_token_cache["value"]
@@ -276,9 +309,10 @@ def _mymemory_translate(text, source, target, timeout):
 
 
 TRANSLATORS = {
-    "google": _google_translate,
-    "microsoft": _microsoft_translate,
+    "google_alt": _google_alt_translate,
     "mymemory": _mymemory_translate,
+    "microsoft": _microsoft_translate,
+    "google": _google_translate,
 }
 
 
@@ -288,7 +322,7 @@ def translate(text, source="auto", target="zh-CN", backend="auto", timeout=12):
         raise ValueError("请输入要翻译的文本")
     if backend not in BACKEND_LABELS:
         backend = "auto"
-    preferred = ["mymemory", "microsoft", "google"]
+    preferred = ["google_alt", "mymemory", "microsoft", "google"]
     order = preferred if backend == "auto" else [backend] + [
         name for name in preferred if name != backend
     ]
