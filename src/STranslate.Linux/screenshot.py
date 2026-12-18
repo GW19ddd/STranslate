@@ -147,6 +147,8 @@ class RegionSelector(Gtk.Window):
 
     def capture(self, x, y, width, height):
         try:
+            window = self.area.get_window() or self.get_window()
+            x, y, width, height = root_rectangle(window, x, y, width, height)
             path = capture_region(x, y, width, height)
         except Exception as exc:
             callback = self.on_error
@@ -157,6 +159,15 @@ class RegionSelector(Gtk.Window):
             self.destroy()
             self.on_captured(path)
         return False
+
+
+def root_rectangle(window, x, y, width, height):
+    """把选区窗口坐标转换成根窗口坐标，兼容双显示器不同原点。"""
+    if window is None or not hasattr(window, "get_root_coords"):
+        return x, y, width, height
+    root_x, root_y = window.get_root_coords(int(x), int(y))
+    end_x, end_y = window.get_root_coords(int(x + width), int(y + height))
+    return root_x, root_y, end_x - root_x, end_y - root_y
 
 
 def capture_region(x, y, width, height):

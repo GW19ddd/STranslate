@@ -158,6 +158,16 @@ class HotkeyTest(unittest.TestCase):
 
 
 class ScreenshotTest(unittest.TestCase):
+    def test_selection_rectangle_converts_monitor_offset(self):
+        class FakeWindow:
+            def get_root_coords(self, x, y):
+                return x + 1920, y + 72
+
+        self.assertEqual(
+            screenshot.root_rectangle(FakeWindow(), 10, 20, 100, 50),
+            (1930, 92, 100, 50),
+        )
+
     def test_capture_uses_logical_coordinates(self):
         class FakePixbuf:
             def savev(self, path, image_format, keys, values):
