@@ -184,6 +184,164 @@ class ScreenshotTest(unittest.TestCase):
             self.assertEqual(capture.call_args[0][1:], (10, 20, 100, 50))
             os.remove(path)
 
+    def test_monitor_rect_at_picks_monitor_under_pointer(self):
+        monitors = [(0, 72, 1920, 1080), (1920, 0, 1920, 1080)]
+        self.assertEqual(
+            screenshot.monitor_rect_at(2000, 100, monitors), (1920, 0, 1920, 1080)
+        )
+        self.assertEqual(
+            screenshot.monitor_rect_at(100, 200, monitors), (0, 72, 1920, 1080)
+        )
+        self.assertIsNone(screenshot.monitor_rect_at(5000, 500, monitors))
+
+    def test_pointer_monitor_rect_uses_pointer_position(self):
+        class FakeGeometry:
+            x, y, width, height = 1920, 0, 1920, 1080
+
+        class FakeMonitor:
+            def get_geometry(self):
+                return FakeGeometry()
+
+        class FakeDisplay:
+            def get_monitor_at_point(self, x, y):
+                self.point = (x, y)
+                return FakeMonitor()
+
+        display = FakeDisplay()
+        with mock.patch.object(
+            screenshot, "pointer_position", return_value=(2000, 100)
+        ), mock.patch.object(
+            screenshot.Gdk.Display, "get_default", return_value=display
+        ):
+            self.assertEqual(
+                screenshot.pointer_monitor_rect(), (1920, 0, 1920, 1080)
+            )
+        self.assertEqual(display.point, (2000, 100))
+
+    def test_pointer_monitor_rect_is_none_without_display(self):
+        with mock.patch.object(
+            screenshot, "pointer_position", return_value=None
+        ), mock.patch.object(
+            screenshot.Gdk.Display, "get_default", return_value=None
+        ):
+            self.assertIsNone(screenshot.pointer_monitor_rect())
+
+    def test_selector_window_is_moved_to_pointer_monitor(self):
+        class FakeWindow:
+            def __init__(self):
+                self.moved_to = None
+                self.fullscreened = False
+
+            def set_size_request(self, width, height):
+                pass
+
+            def move(self, x, y):
+                self.moved_to = (x, y)
+
+            def fullscreen(self):
+                self.fullscreened = True
+
+        window = FakeWindow()
+        with mock.patch.object(
+            screenshot, "pointer_monitor_rect", return_value=(1920, 0, 1920, 1080)
+        ):
+            screenshot.place_on_pointer_monitor(window)
+        self.assertEqual(window.moved_to, (1920, 0))
+        self.assertTrue(window.fullscreened)
+
+    def test_virtual_desktop_rect_covers_all_monitors(self):
+        class FakeRoot:
+            def get_width(self):
+                return 3840
+
+            def get_height(self):
+                return 1152
+
+        with mock.patch.object(
+            screenshot.Gdk, "get_default_root_window", return_value=FakeRoot()
+        ):
+            self.assertEqual(screenshot.virtual_desktop_rect(), (0, 0, 3840, 1152))
+
+    def test_virtual_desktop_rect_is_none_without_root(self):
+        with mock.patch.object(
+            screenshot.Gdk, "get_default_root_window", return_value=None
+        ):
+            self.assertIsNone(screenshot.virtual_desktop_rect())
+
+    def test_place_on_rect_sets_size_and_position(self):
+        class FakeWindow:
+            def __init__(self):
+                self.size_request = None
+                self.moved_to = None
+
+            def set_size_request(self, width, height):
+                self.size_request = (width, height)
+
+            def move(self, x, y):
+                self.moved_to = (x, y)
+
+        window = FakeWindow()
+        screenshot.place_on_rect(window, (0, 0, 3840, 1152))
+        self.assertEqual(window.size_request, (3840, 1152))
+        self.assertEqual(window.moved_to, (0, 0))
+
+    def test_window_covers_detects_rejected_span(self):
+        class FakeGeometry:
+            x, y, width, height = 0, 0, 1920, 1080
+
+        class FakeGdkWindow:
+            def get_geometry(self):
+                return FakeGeometry()
+
+        class FakeWindow:
+            def get_window(self):
+                return FakeGdkWindow()
+
+        self.assertFalse(
+            screenshot.window_covers(FakeWindow(), (0, 0, 3840, 1152))
+        )
+
+    def test_window_covers_accepts_full_span(self):
+        class FakeGeometry:
+            x, y, width, height = 0, 0, 3840, 1152
+
+        class FakeGdkWindow:
+            def get_geometry(self):
+                return FakeGeometry()
+
+        class FakeWindow:
+            def get_window(self):
+                return FakeGdkWindow()
+
+        self.assertTrue(
+            screenshot.window_covers(FakeWindow(), (0, 0, 3840, 1152))
+        )
+
+    def test_place_on_pointer_monitor_clears_previous_size_request(self):
+        class FakeWindow:
+            def __init__(self):
+                self.size_request = None
+                self.moved_to = None
+                self.fullscreened = False
+
+            def set_size_request(self, width, height):
+                self.size_request = (width, height)
+
+            def move(self, x, y):
+                self.moved_to = (x, y)
+
+            def fullscreen(self):
+                self.fullscreened = True
+
+        window = FakeWindow()
+        with mock.patch.object(
+            screenshot, "pointer_monitor_rect", return_value=(1920, 0, 1920, 1080)
+        ):
+            screenshot.place_on_pointer_monitor(window)
+        self.assertEqual(window.size_request, (-1, -1))
+        self.assertEqual(window.moved_to, (1920, 0))
+        self.assertTrue(window.fullscreened)
+
 
 class OcrTest(unittest.TestCase):
     def setUp(self):

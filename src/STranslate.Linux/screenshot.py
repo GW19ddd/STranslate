@@ -20,6 +20,112 @@ def capture_supported():
         return False
 
 
+def pointer_position():
+    """返回指针在根窗口坐标系中的位置，失败时返回 None。"""
+    display = Gdk.Display.get_default()
+    if display is None:
+        return None
+    try:
+        pointer = display.get_default_seat().get_pointer()
+        position = pointer.get_position()
+    except Exception:
+        return None
+    if position is None:
+        return None
+    if len(position) == 3:
+        _, x, y = position
+    else:
+        x, y = position
+    try:
+        return int(x), int(y)
+    except (TypeError, ValueError):
+        return None
+
+
+def monitor_rect_at(x, y, monitors):
+    """在显示器矩形列表中找出包含 (x, y) 的矩形，找不到时返回 None。"""
+    for rect in monitors:
+        left, top, width, height = rect
+        if left <= x < left + width and top <= y < top + height:
+            return rect
+    return None
+
+
+def pointer_monitor_rect():
+    """返回指针所在显示器的 (x, y, width, height)，无法判断时返回 None。"""
+    display = Gdk.Display.get_default()
+    if display is None:
+        return None
+    position = pointer_position()
+    if position is None:
+        return None
+    monitor = None
+    try:
+        monitor = display.get_monitor_at_point(position[0], position[1])
+    except Exception:
+        monitor = None
+    if monitor is not None:
+        geometry = monitor.get_geometry()
+        return geometry.x, geometry.y, geometry.width, geometry.height
+    rects = []
+    try:
+        for index in range(display.get_n_monitors()):
+            geometry = display.get_monitor(index).get_geometry()
+            rects.append((geometry.x, geometry.y, geometry.width, geometry.height))
+    except Exception:
+        return None
+    return monitor_rect_at(position[0], position[1], rects)
+
+
+def virtual_desktop_rect():
+    """返回整个虚拟桌面（所有显示器）的矩形 (0, 0, width, height)。"""
+    root = Gdk.get_default_root_window()
+    if root is None:
+        return None
+    width = root.get_width()
+    height = root.get_height()
+    if width <= 0 or height <= 0:
+        return None
+    return 0, 0, width, height
+
+
+def place_on_pointer_monitor(window):
+    """把选区窗口放到指针所在显示器并铺满，避免多屏时只能选主屏区域。"""
+    rect = pointer_monitor_rect()
+    if rect is None:
+        window.set_size_request(-1, -1)
+        window.fullscreen()
+        return None
+    x, y, _width, _height = rect
+    window.set_size_request(-1, -1)
+    window.move(x, y)
+    window.fullscreen()
+    return rect
+
+
+def place_on_rect(window, rect):
+    """把选区窗口放到指定矩形并铺满该区域。"""
+    x, y, width, height = rect
+    window.set_size_request(width, height)
+    window.move(x, y)
+    return rect
+
+
+def window_covers(window, rect):
+    """检查窗口实际几何是否已经覆盖目标矩形。"""
+    gdk_window = window.get_window()
+    if gdk_window is None:
+        return False
+    geometry = gdk_window.get_geometry()
+    x, y, width, height = rect
+    return (
+        geometry.x <= x
+        and geometry.y <= y
+        and geometry.width >= width
+        and geometry.height >= height
+    )
+
+
 class RegionSelector(Gtk.Window):
     def __init__(self, on_captured, on_cancelled=None, on_error=None):
         Gtk.Window.__init__(self, type=Gtk.WindowType.TOPLEVEL)
@@ -62,9 +168,25 @@ class RegionSelector(Gtk.Window):
 
         self.connect("realize", self.on_realize)
         self.connect("key-press-event", self.on_key_press)
-        self.fullscreen()
+        self.desktop_rect = virtual_desktop_rect()
+        if self.desktop_rect is not None:
+            place_on_rect(self, self.desktop_rect)
+        else:
+            place_on_pointer_monitor(self)
         self.show_all()
         self.grab_focus()
+        self.check_id = GLib.timeout_add(120, self.check_coverage)
+
+    def check_coverage(self):
+        """跨屏窗口被 WM 拒绝时，降级为指针所在显示器的全屏选区。"""
+        self.check_id = None
+        if self.desktop_rect is None:
+            return False
+        if window_covers(self, self.desktop_rect):
+            return False
+        self.desktop_rect = None
+        place_on_pointer_monitor(self)
+        return False
 
     def on_realize(self, window):
         window = self.get_window()
