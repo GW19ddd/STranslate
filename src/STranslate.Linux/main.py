@@ -50,6 +50,14 @@ def set_text_view(view, text):
     view.get_buffer().set_text(text or "")
 
 
+def style_combo_text(combo):
+    # 主题可能把下拉框底色画成深色；显式设置渲染器前景色，确保文字始终为深色。
+    for cell in combo.get_cells():
+        if isinstance(cell, Gtk.CellRendererText):
+            cell.set_property("foreground", "#1f2329")
+            cell.set_property("foreground-set", True)
+
+
 def show_message(parent, text, message_type=Gtk.MessageType.ERROR):
     dialog = Gtk.MessageDialog(
         parent=parent,
@@ -151,6 +159,7 @@ class HotkeyButton(Gtk.Button):
 
 class SettingsDialog(Gtk.Dialog):
     HOTKEY_ROWS = [
+        ("selection_translate", "划词翻译热键"),
         ("clipboard_translate", "剪贴板翻译热键"),
         ("ocr", "截图 OCR 热键"),
         ("show", "显示窗口热键"),
@@ -160,7 +169,7 @@ class SettingsDialog(Gtk.Dialog):
         Gtk.Dialog.__init__(self, title="设置")
         self.set_transient_for(parent)
         self.set_modal(True)
-        self.set_default_size(460, 360)
+        self.set_default_size(460, 396)
         self.app = app
         self.add_buttons("取消", Gtk.ResponseType.CANCEL, "保存", Gtk.ResponseType.OK)
 
@@ -172,6 +181,7 @@ class SettingsDialog(Gtk.Dialog):
         self.backend_combo = Gtk.ComboBoxText()
         for key, label in translators.BACKEND_LABELS.items():
             self.backend_combo.append(key, label)
+        style_combo_text(self.backend_combo)
         self.backend_combo.set_active_id(app.config.get("backend", "auto"))
 
         self.ocr_entry = Gtk.Entry()
@@ -194,16 +204,16 @@ class SettingsDialog(Gtk.Dialog):
             self.hotkey_buttons[name] = hotkey_button
             self.attach_row(grid, row, label, box)
 
-        self.attach_row(grid, 3, "翻译后端", self.backend_combo)
-        self.attach_row(grid, 4, "OCR 语言", self.ocr_entry)
-        self.attach_row(grid, 5, "网络超时（秒）", self.timeout_spin)
+        self.attach_row(grid, 4, "翻译后端", self.backend_combo)
+        self.attach_row(grid, 5, "OCR 语言", self.ocr_entry)
+        self.attach_row(grid, 6, "网络超时（秒）", self.timeout_spin)
 
         note = Gtk.Label()
         note.set_markup(
-            "<small>点击热键按钮后直接按下组合键；Esc 取消，Backspace 或“清除”按钮可禁用。Wayland 会话下全局热键不可用。</small>"
+            "<small>点击热键按钮后直接按下组合键；Esc 取消，Backspace 或“清除”按钮可禁用。划词翻译读取鼠标选中的文本（X11 PRIMARY），剪贴板翻译读取 Ctrl+C 复制的内容。Wayland 会话下全局热键不可用。</small>"
         )
         note.set_xalign(0)
-        grid.attach(note, 0, 6, 2, 1)
+        grid.attach(note, 0, 7, 2, 1)
         self.show_all()
 
     def attach_row(self, grid, row, label_text, widget):
@@ -280,8 +290,8 @@ class MainWindow(Gtk.Window):
         self.pinned = False
         self.apply_css()
 
-        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        layout.set_border_width(10)
+        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        layout.set_border_width(14)
 
         top_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         top_bar.get_style_context().add_class("top-bar")
@@ -338,11 +348,14 @@ class MainWindow(Gtk.Window):
         )
         layout.pack_start(input_card, True, True, 0)
 
-        lang_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        lang_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         lang_box.pack_start(self.source_combo, True, True, 0)
         swap_button = self.icon_button(
             "object-flip-horizontal-symbolic", "交换语言", self.on_swap_clicked
         )
+        swap_button.get_style_context().remove_class("toolbar-button")
+        swap_button.get_style_context().add_class("swap-button")
+        self.swap_button = swap_button
         lang_box.pack_start(swap_button, False, False, 0)
         lang_box.pack_start(self.target_combo, True, True, 0)
         layout.pack_start(lang_box, False, False, 0)
@@ -351,6 +364,7 @@ class MainWindow(Gtk.Window):
         result_card.get_style_context().add_class("card")
 
         result_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        result_header.get_style_context().add_class("card-header")
         result_header.pack_start(
             Gtk.Image.new_from_icon_name(
                 "applications-internet-symbolic", Gtk.IconSize.SMALL_TOOLBAR
@@ -418,37 +432,72 @@ class MainWindow(Gtk.Window):
         self.show_all()
 
     def apply_css(self):
+        # 强制浅色主题，避免 TextView / ComboBox 继承系统的深色配色
+        settings = Gtk.Settings.get_default()
+        if settings is not None:
+            settings.set_property("gtk-application-prefer-dark-theme", False)
+
         css = b"""
-        .window { background-color: #eef3f8; }
+        .window { background-color: #f7f8fa; }
         .top-bar {
-            background-color: #f7f9fc;
-            border: 1px solid #d6e0eb;
-            border-radius: 10px;
-            padding: 3px 6px;
+            background-color: transparent;
+            border: none;
+            padding: 2px 4px;
         }
         .card {
             background-color: #ffffff;
-            border: 1px solid #d6e0eb;
-            border-radius: 10px;
-            padding: 8px;
+            border: 1px solid #e4e7ec;
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .card-header {
+            background-color: #ffffff;
+            border: none;
+            padding: 0 2px 6px 2px;
+        }
+        textview, textview text, textview:disabled text, scrolledwindow {
+            background-color: #ffffff;
+            color: #000000;
+            font-size: 14px;
         }
         .toolbar-button, .card-button {
             background: transparent;
             border: none;
-            border-radius: 6px;
-            padding: 4px;
-        }
-        .toolbar-button:hover, .card-button:hover { background-color: #e2ebf5; }
-        .toolbar-button:active, .card-button:active { background-color: #d2e0ef; }
-        .combo {
-            background-color: #ffffff;
-            border: 1px solid #cfdae6;
             border-radius: 8px;
-            padding: 4px 8px;
+            padding: 5px 6px;
+            color: #5a6270;
+            min-width: 24px;
+            min-height: 24px;
         }
-        .status { color: #5c6b7a; font-size: 11px; }
-        .provider { font-weight: 600; }
-        .elapsed { color: #718096; font-size: 11px; }
+        .toolbar-button:hover, .card-button:hover { background-color: #eef1f5; }
+        .toolbar-button:active, .card-button:active { background-color: #e2e6ec; }
+        combobox, combobox button, .combo {
+            background-color: #ffffff;
+            background-image: none;
+            box-shadow: none;
+            color: #1f2329;
+            border: 1px solid #e4e7ec;
+            border-radius: 10px;
+            padding: 6px 10px;
+        }
+        combobox button:hover, combobox button:active, .combo:hover, .combo:active {
+            background-color: #eef1f5;
+            background-image: none;
+        }
+        combobox cellview, combobox cellview text {
+            background-color: #ffffff;
+            color: #1f2329;
+        }
+        .swap-button {
+            background-color: #ffffff;
+            border: 1px solid #e4e7ec;
+            border-radius: 50%;
+            padding: 8px;
+            margin: 0 4px;
+        }
+        .status { color: #98a1ad; font-size: 11px; }
+        .provider { font-weight: 600; color: #2b3139; font-size: 13px; }
+        .elapsed { color: #98a1ad; font-size: 12px; }
         """
         provider = Gtk.CssProvider()
         provider.load_from_data(css)
@@ -473,6 +522,7 @@ class MainWindow(Gtk.Window):
         combo.get_style_context().add_class("combo")
         for key, label in items:
             combo.append(key, label)
+        style_combo_text(combo)
         if active_id is not None:
             combo.set_active_id(active_id)
         elif items:
@@ -725,6 +775,8 @@ class STranslateApplication(Gtk.Application):
         self.quitting = False
         self.hotkey_manager = None
         self.tray_available = False
+        self.indicator = None
+        self.status_icon = None
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -732,6 +784,7 @@ class STranslateApplication(Gtk.Application):
         self._build_tray()
         self.hotkey_manager = hotkeys.HotkeyManager(
             {
+                "selection_translate": self.translate_selection,
                 "clipboard_translate": self.translate_clipboard,
                 "ocr": self.start_ocr,
                 "show": self.toggle_window,
@@ -755,11 +808,18 @@ class STranslateApplication(Gtk.Application):
             self.window.set_status(text)
 
     def show_window(self):
-        if self.window is None:
+        # 已销毁的窗口对象不能再次 show，否则只会得到一片空白窗口
+        if self.window is None or not self.get_window_is_alive():
             self.window = MainWindow(self)
         else:
             self.window.show()
         self.window.present()
+
+    def get_window_is_alive(self):
+        try:
+            return self.window.get_visible() or self.window.get_realized()
+        except Exception:
+            return False
 
     def toggle_window(self):
         if self.window is not None and self.window.get_visible():
@@ -774,6 +834,19 @@ class STranslateApplication(Gtk.Application):
             self.set_status("托盘不可用，无法隐藏到后台")
             return
         self.window.hide()
+
+    def translate_selection(self):
+        """划词翻译：读取 X11 PRIMARY 里当前鼠标选中的文本并弹出窗口翻译。"""
+        try:
+            primary = Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY)
+            text = primary.wait_for_text()
+        except Exception:
+            text = None
+        if not text or not text.strip():
+            self.set_status("没有选中的文本，请先用鼠标选中要翻译的内容")
+            self.show_window()
+            return
+        self.translate_text(text, show_window=True, fill_source=True)
 
     def translate_clipboard(self):
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
@@ -915,13 +988,37 @@ class STranslateApplication(Gtk.Application):
         self.quitting = True
         if self.hotkey_manager is not None:
             self.hotkey_manager.stop()
+            self.hotkey_manager = None
+
+        # 必须先移除托盘图标，否则进程退出后图标会残留在系统托盘
+        if self.indicator is not None:
+            try:
+                self.indicator.set_status(AppIndicator.IndicatorStatus.PASSIVE)
+            except Exception:
+                pass
+            self.indicator = None
+        if self.status_icon is not None:
+            try:
+                self.status_icon.set_visible(False)
+            except Exception:
+                pass
+            self.status_icon = None
+
         if self.window is not None:
-            self.window.destroy()
+            try:
+                self.window.destroy()
+            except Exception:
+                pass
+            self.window = None
+
+        self.tray_available = False
+        self.release()  # 对应 do_startup 里的 hold()
         self.quit()
 
     def _build_tray(self):
         menu = Gtk.Menu()
         self.add_menu_item(menu, "显示/隐藏窗口", lambda item: self.toggle_window())
+        self.add_menu_item(menu, "翻译选中文本", lambda item: self.translate_selection())
         self.add_menu_item(menu, "翻译剪贴板", lambda item: self.translate_clipboard())
         self.add_menu_item(menu, "截图 OCR", lambda item: self.start_ocr())
         self.add_menu_item(menu, "翻译历史", lambda item: self.show_history_from_tray())
@@ -976,6 +1073,9 @@ class STranslateApplication(Gtk.Application):
 
 
 def main():
+    # 让桌面通知/系统菜单显示应用名，而不是脚本文件名 main.py
+    GLib.set_application_name("STranslate Linux")
+    GLib.set_prgname("stranslate-linux")
     application = STranslateApplication()
     try:
         application.run(sys.argv)

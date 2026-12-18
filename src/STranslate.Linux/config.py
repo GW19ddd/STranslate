@@ -14,7 +14,8 @@ DEFAULT_CONFIG = {
     "ocr_lang": "chi_sim+eng",
     "timeout": 6,
     "hotkeys": {
-        "clipboard_translate": "Alt+D",
+        "selection_translate": "Alt+D",
+        "clipboard_translate": "Alt+Shift+D",
         "ocr": "Ctrl+Alt+O",
         "show": "Ctrl+Alt+S",
     },
@@ -42,6 +43,25 @@ def load_config():
     migrated = False
     if isinstance(stored_hotkeys, dict) and "translate" in stored_hotkeys:
         config["hotkeys"].pop("translate", None)
+        migrated = True
+
+    def normalize(spec):
+        return str(spec or "").replace(" ", "").lower()
+
+    # 旧版 Alt+D 绑定剪贴板翻译，新版 Alt+D 改为划词翻译。
+    # 若迁移后两个热键相同（来自旧配置的手工值），把剪贴板翻译改到新默认值，
+    # 避免同一个组合键被两个动作同时占用。
+    if normalize(config["hotkeys"].get("selection_translate")) == normalize(
+        config["hotkeys"].get("clipboard_translate")
+    ):
+        config["hotkeys"]["clipboard_translate"] = DEFAULT_CONFIG["hotkeys"][
+            "clipboard_translate"
+        ]
+        migrated = True
+    if not config["hotkeys"].get("selection_translate"):
+        config["hotkeys"]["selection_translate"] = DEFAULT_CONFIG["hotkeys"][
+            "selection_translate"
+        ]
         migrated = True
     if not config["hotkeys"].get("clipboard_translate"):
         config["hotkeys"]["clipboard_translate"] = DEFAULT_CONFIG["hotkeys"][

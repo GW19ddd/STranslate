@@ -45,7 +45,7 @@ class ConfigTest(unittest.TestCase):
     def test_long_timeout_migrates_to_six_seconds(self):
         config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         config.CONFIG_FILE.write_text(
-            json.dumps({"timeout": 12, "hotkeys": {"clipboard_translate": "Alt+D"}}),
+            json.dumps({"timeout": 12, "hotkeys": {"clipboard_translate": "F9"}}),
             encoding="utf-8",
         )
         loaded = config.load_config()
@@ -58,9 +58,31 @@ class ConfigTest(unittest.TestCase):
             encoding="utf-8",
         )
         loaded = config.load_config()
-        self.assertEqual(loaded["hotkeys"]["clipboard_translate"], "Alt+D")
+        self.assertEqual(loaded["hotkeys"]["selection_translate"], "Alt+D")
+        self.assertEqual(loaded["hotkeys"]["clipboard_translate"], "Alt+Shift+D")
         self.assertEqual(loaded["hotkeys"]["ocr"], "Alt+S")
         self.assertNotIn("translate", loaded["hotkeys"])
+
+    def test_legacy_alt_d_migrates_to_selection(self):
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        config.CONFIG_FILE.write_text(
+            json.dumps({"hotkeys": {"clipboard_translate": "Alt+D", "ocr": "F9"}}),
+            encoding="utf-8",
+        )
+        loaded = config.load_config()
+        self.assertEqual(loaded["hotkeys"]["selection_translate"], "Alt+D")
+        self.assertEqual(loaded["hotkeys"]["clipboard_translate"], "Alt+Shift+D")
+        self.assertEqual(loaded["hotkeys"]["ocr"], "F9")
+
+    def test_custom_clipboard_hotkey_is_preserved(self):
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        config.CONFIG_FILE.write_text(
+            json.dumps({"hotkeys": {"clipboard_translate": "F10"}}),
+            encoding="utf-8",
+        )
+        loaded = config.load_config()
+        self.assertEqual(loaded["hotkeys"]["selection_translate"], "Alt+D")
+        self.assertEqual(loaded["hotkeys"]["clipboard_translate"], "F10")
 
 
 class HistoryTest(unittest.TestCase):
@@ -170,6 +192,27 @@ class OcrTest(unittest.TestCase):
         finished = subprocess.CompletedProcess([], 0, "识别文本\n".encode("utf-8"), b"")
         ocr.subprocess.run = lambda *args, **kwargs: finished
         self.assertEqual(ocr.recognize("/tmp/fake.png"), "识别文本")
+
+    def test_quality_prefers_chinese_over_latin_garbage(self):
+        chinese = "安全保密数智化演进:\n范式思考与工程路径"
+        garbage = "ce aS eee aL\nOe ee oe Me tics"
+        self.assertGreater(ocr.quality(chinese), ocr.quality(garbage))
+
+    def test_recognize_picks_chinese_candidate_over_garbage(self):
+        ocr.is_available = lambda: True
+        ocr.available_languages = lambda: {"chi_sim", "eng"}
+        outputs = [
+            "ce aS eee aL\nOe ee oe Me tics",  # eng / psm6 乱码
+            "ll\npar hs",                       # eng / psm3 乱码
+            "安全保密数智化演进:\n范式思考与工程路径",  # 正确中文
+        ]
+        call = {"index": 0}
+        def fake_run(*args, **kwargs):
+            text = outputs[call["index"] % len(outputs)]
+            call["index"] += 1
+            return subprocess.CompletedProcess([], 0, text.encode("utf-8"), b"")
+        ocr.subprocess.run = fake_run
+        self.assertEqual(ocr.recognize("/tmp/fake.png"), outputs[2])
 
 
 if __name__ == "__main__":

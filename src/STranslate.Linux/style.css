@@ -1,56 +1,102 @@
 .window {
-    background-color: #eef3f8;
+    background-color: #f7f8fa;
 }
 
 .top-bar {
-    background-color: #f7f9fc;
-    border: 1px solid #d6e0eb;
-    border-radius: 10px;
-    padding: 3px 6px;
+    background-color: transparent;
+    border: none;
+    padding: 2px 4px;
 }
 
 .card {
     background-color: #ffffff;
-    border: 1px solid #d6e0eb;
-    border-radius: 10px;
-    padding: 8px;
+    border: 1px solid #e4e7ec;
+    border-radius: 12px;
+    padding: 10px 12px;
+}
+
+.card-header {
+    background-color: #ffffff;
+    border: none;
+    padding: 0 2px 6px 2px;
+}
+
+textview,
+textview text,
+textview:disabled text,
+scrolledwindow {
+    background-color: #ffffff;
+    color: #000000;
+    font-size: 14px;
 }
 
 .toolbar-button,
 .card-button {
     background: transparent;
     border: none;
-    border-radius: 6px;
-    padding: 4px;
+    border-radius: 8px;
+    padding: 5px 6px;
+    color: #5a6270;
+    min-width: 24px;
+    min-height: 24px;
 }
 
 .toolbar-button:hover,
 .card-button:hover {
-    background-color: #e2ebf5;
+    background-color: #eef1f5;
 }
 
 .toolbar-button:active,
 .card-button:active {
-    background-color: #d2e0ef;
+    background-color: #e2e6ec;
 }
 
+combobox,
+combobox button,
 .combo {
     background-color: #ffffff;
-    border: 1px solid #cfdae6;
-    border-radius: 8px;
-    padding: 5px 8px;
+    background-image: none;
+    box-shadow: none;
+    color: #1f2329;
+    border: 1px solid #e4e7ec;
+    border-radius: 10px;
+    padding: 6px 10px;
+}
+
+combobox button:hover,
+combobox button:active,
+.combo:hover,
+.combo:active {
+    background-color: #eef1f5;
+    background-image: none;
+}
+
+combobox cellview,
+combobox cellview text {
+    background-color: #ffffff;
+    color: #1f2329;
+}
+
+.swap-button {
+    background-color: #ffffff;
+    border: 1px solid #e4e7ec;
+    border-radius: 50%;
+    padding: 8px;
+    margin: 0 4px;
 }
 
 .status {
-    color: #5c6b7a;
+    color: #98a1ad;
     font-size: 11px;
 }
 
 .provider {
     font-weight: 600;
+    color: #2b3139;
+    font-size: 13px;
 }
 
 .elapsed {
-    color: #718096;
-    font-size: 11px;
+    color: #98a1ad;
+    font-size: 12px;
 }

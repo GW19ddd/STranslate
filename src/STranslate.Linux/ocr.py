@@ -45,18 +45,32 @@ def clean_text(text):
 
 
 def quality(text):
+    """给 OCR 候选打分。中文字符是强信号：中文图片的正确结果必然含中文，
+    而用英文模型误识别中文会得到大量无意义的拉丁字母碎片。"""
     if not text:
         return -1.0
+    chars = [char for char in text if not char.isspace()]
+    if not chars:
+        return -1.0
     good = 0
-    for char in text:
-        if (
-            "\u4e00" <= char <= "\u9fff"
-            or char.isalnum()
-            or char.isspace()
-            or char in "，。！？,.!?;:：（）()[]{}“”\"'/\\-+=—"
-        ):
+    cjk = 0
+    for char in chars:
+        if "\u3400" <= char <= "\u9fff":
+            cjk += 1
             good += 1
-    return good / max(len(text), 1)
+        elif char.isalnum() or char in "，。！？,.!?;:：（）()[]{}“”\"'/\\-+=—":
+            good += 1
+    score = good / len(chars)
+    # 中文占比越高，越可能是正确的中文识别结果
+    score += cjk / len(chars)
+    # 纯英文结果如果全是短碎片词，基本是中文被误识别成拉丁字母的乱码
+    if cjk == 0:
+        words = re.findall(r"[A-Za-z]+", text)
+        if len(words) >= 3:
+            short_ratio = sum(1 for word in words if len(word) <= 3) / len(words)
+            if short_ratio > 0.5:
+                score -= 0.4
+    return score
 
 
 def run_tesseract(image_path, language, psm, timeout):
@@ -122,5 +136,6 @@ def recognize(image_path, language="chi_sim+eng", timeout=60):
 
     if not candidates:
         raise RuntimeError("未识别到文字，请确认截图区域包含清晰文字")
-    candidates.sort(key=lambda item: (item[0], -item[1]), reverse=True)
+    # 先按质量、再按长度降序；旧代码用 -len 配合 reverse=True，反而选中了最短的乱码
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
     return candidates[0][2]

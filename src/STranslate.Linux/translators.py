@@ -1,7 +1,5 @@
-import base64
 import html
 import json
-import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as FuturesTimeout
 
@@ -108,11 +106,8 @@ USER_AGENT = (
 )
 GOOGLE_ENDPOINT = "https://translate.google.com/translate_a/single"
 GOOGLE_ALT_ENDPOINT = "https://clients5.google.com/translate_a/t"
-EDGE_AUTH_URL = "https://edge.microsoft.com/translate/auth"
-EDGE_ENDPOINT = "https://api-edge.cognitive.microsofttranslator.com/translate"
+EDGE_ENDPOINT = "https://edge.microsoft.com/translate/translatetext"
 MYMEMORY_ENDPOINT = "https://api.mymemory.translated.net/get"
-
-_edge_token_cache = {"value": None, "expires_at": 0.0}
 
 
 def split_text(text, limit=900):
@@ -206,74 +201,31 @@ def _google_alt_translate(text, source, target, timeout):
     return _join_chunks(results)
 
 
-def _jwt_expiry(token):
-    try:
-        payload = token.split(".")[1]
-        padded = payload + "=" * (-len(payload) % 4)
-        data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
-        return float(data.get("exp", 0))
-    except Exception:
-        return 0.0
-
-
-def _get_edge_token(timeout):
-    now = time.time()
-    if _edge_token_cache["value"] and now < _edge_token_cache["expires_at"]:
-        return _edge_token_cache["value"]
-    response = requests.get(EDGE_AUTH_URL, headers={"User-Agent": USER_AGENT}, timeout=timeout)
-    response.raise_for_status()
-    token = response.text.strip().strip('"')
-    if not token:
-        raise ValueError("Microsoft Edge 令牌为空")
-    expiry = _jwt_expiry(token)
-    if not expiry or expiry - now < 60:
-        expiry = now + 240
-    _edge_token_cache["value"] = token
-    _edge_token_cache["expires_at"] = expiry - 30
-    return token
-
-
 def _microsoft_translate(text, source, target, timeout):
     if target == "auto":
         target = "en"
-    token = _get_edge_token(timeout)
     results = []
     for chunk in split_text(text):
         params = {
-            "api-version": "3.0",
             "to": MICROSOFT_CODES.get(target, "en"),
         }
         if source != "auto":
             params["from"] = MICROSOFT_CODES.get(source, "auto")
+        payload = json.dumps([chunk], ensure_ascii=False).encode("utf-8")
         response = requests.post(
             EDGE_ENDPOINT,
             params=params,
-            json=[{"Text": chunk}],
+            data=payload,
             headers={
                 "User-Agent": USER_AGENT,
-                "Authorization": "Bearer " + token,
                 "Content-Type": "application/json",
             },
             timeout=timeout,
         )
-        if response.status_code == 401:
-            _edge_token_cache["value"] = None
-            token = _get_edge_token(timeout)
-            response = requests.post(
-                EDGE_ENDPOINT,
-                params=params,
-                json=[{"Text": chunk}],
-                headers={
-                    "User-Agent": USER_AGENT,
-                    "Authorization": "Bearer " + token,
-                    "Content-Type": "application/json",
-                },
-                timeout=timeout,
-            )
         response.raise_for_status()
-        payload = response.json()
+        data = response.json()
         try:
-            translated = payload[0]["translations"][0]["text"]
+            translated = data[0]["translations"][0]["text"]
         except (IndexError, KeyError, TypeError):
             raise ValueError("Microsoft 返回格式异常")
         results.append(translated)
